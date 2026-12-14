@@ -1,13 +1,15 @@
 import AppKit
 import AssistantCore
 import SwiftUI
+import UserNotifications
 
 struct AssistantView: View {
     @Environment(AgentSession.self) private var agent
     @Environment(Composer.self) private var composer
     @AppStorage(DefaultsKey.agentModel) private var preferredModel = ""
     @State private var isTargeted = false
-    @State private var notificationsOff = false
+    @State private var notificationStatus: UNAuthorizationStatus = .authorized
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(spacing: 0) {
@@ -15,7 +17,7 @@ struct AssistantView: View {
             if agent.entries.isEmpty { AssistantHome() } else { transcript }
             ComposerBar()
         }
-        .task { notificationsOff = await Notifier.authorization() == .denied }
+        .task { notificationStatus = await Notifier.authorization() }
         .navigationTitle("Assistant")
         .navigationSubtitle(agent.currentModel.map { $0.split(separator: "/").last.map(String.init) ?? $0 } ?? "")
         .toolbar {
@@ -53,12 +55,18 @@ struct AssistantView: View {
             }
             .padding(.horizontal, 20).padding(.vertical, 10)
             .background(.orange.opacity(0.09))
-        } else if notificationsOff {
+        } else if notificationStatus == .denied || notificationStatus == .notDetermined {
             HStack(spacing: 10) {
                 Image(systemName: "bell.slash.fill").foregroundStyle(.orange)
-                Text("Notifications are off, so I can’t tell you when I need approval or finish something while you’re elsewhere.").font(.callout)
+                Text(notificationStatus == .denied
+                     ? "Notifications are off, so I can’t tell you when I need approval or finish something while you’re elsewhere."
+                     : "Notifications aren’t set up yet, so I can’t reach you when you’re in another app.").font(.callout)
                 Spacer()
-                Button("Turn On…") { NSWorkspace.shared.open(Notifier.settingsURL) }.controlSize(.small)
+                if notificationStatus == .denied {
+                    Button("Turn On…") { NSWorkspace.shared.open(Notifier.settingsURL) }.controlSize(.small)
+                } else {
+                    Button("Set Up…") { openWindow(id: "setup"); NSApp.activate(ignoringOtherApps: true) }.controlSize(.small)
+                }
             }
             .padding(.horizontal, 20).padding(.vertical, 10)
             .background(.orange.opacity(0.09))

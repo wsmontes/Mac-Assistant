@@ -45,6 +45,12 @@ Pick how closely you follow in Settings: **Quiet** (only approvals and finished 
 - **Activity.** A log of what the assistant did, with a "Catch me up" summary.
 - **Call it from anywhere.** ⌥Space, the menu bar, the Services menu (select text, right-click, Ask Mac Assistant; or send files), `macassistant://ask?q=...&send=1` for Shortcuts and scripts, voice, and the Stage.
 
+## First run and permissions
+
+The first time it opens, Mac Assistant walks you through every permission macOS will ask for, each with its reason: notifications, microphone and speech (voice), your Documents, Desktop and Downloads folders, and screen recording (live view). Each one is optional except notifications, which are recommended. "Allow Everything" asks for them in turn. Review them later in Settings.
+
+`scripts/package.sh` signs the app with your Apple Development or Developer ID certificate from the Keychain. That keeps one stable identity, so macOS remembers the permissions you grant across rebuilds. With an ad-hoc signature every build looks like a new app and macOS asks again. Override with `SIGN_IDENTITY="..."`, or `SIGN_IDENTITY=-` for ad-hoc.
+
 ## Run
 
 ```sh

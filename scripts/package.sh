@@ -55,6 +55,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
       <key>NSSendTypes</key><array><string>public.file-url</string></array>
     </dict>
   </array>
+  <key>NSDocumentsFolderUsageDescription</key><string>Mac Assistant can read and organize files in your Documents folder when you ask it to.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>Mac Assistant can read and organize files on your Desktop when you ask it to.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>Mac Assistant can read and organize files in your Downloads folder when you ask it to.</string>
   <key>NSMicrophoneUsageDescription</key><string>Mac Assistant listens for your wake phrase and transcribes what you say on this Mac.</string>
   <key>NSSpeechRecognitionUsageDescription</key><string>Mac Assistant uses Apple's on-device speech recognition for voice commands.</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
@@ -103,7 +106,13 @@ for variant in $MODELS; do
   ditto "$MODELS_SOURCE/models/openai/$tok" "$APP/Contents/Resources/Models/models/openai/$tok"
 done
 
-codesign --force --deep --sign - "$APP"
+# Sign with a real identity so macOS remembers the permissions you grant across rebuilds. An ad-hoc signature
+# ("-") makes every build look like a new app, and macOS asks for everything again.
+# Override with SIGN_IDENTITY="Developer ID Application: ..." or SIGN_IDENTITY=- for ad-hoc.
+IDENTITY="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | grep -E 'Apple Development|Developer ID Application' | head -1 | sed -E 's/.*"(.*)"/\1/')}"
+[ -n "$IDENTITY" ] || IDENTITY="-"
+echo "Signing with: $IDENTITY"
+codesign --force --deep --sign "$IDENTITY" "$APP"
 
 hdiutil create -volname "$APP_NAME" -srcfolder "$APP" -ov -format UDZO "$DIST/$APP_NAME-$VERSION.dmg" >/dev/null
 echo "Built $APP and $DIST/$APP_NAME-$VERSION.dmg"

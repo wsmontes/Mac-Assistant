@@ -26,6 +26,7 @@ private struct GeneralSettings: View {
     @AppStorage(DefaultsKey.quickPanel) private var quickPanel = true
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var followTick = 0
+    @Environment(\.openWindow) private var openWindow
     @State private var notificationStatus: UNAuthorizationStatus = .authorized
 
     var body: some View {
@@ -44,6 +45,11 @@ private struct GeneralSettings: View {
                     .onChange(of: quickPanel) { _, on in QuickPanelController.shared.isEnabled = on }
             } footer: {
                 Text("Opens a small panel from any app. Turn this off if another app uses the same shortcut.")
+            }
+            Section {
+                Button("Review Permissions…") { openWindow(id: "setup"); NSApp.activate(ignoringOtherApps: true) }
+            } footer: {
+                Text("Notifications, microphone, speech, folders and screen recording, and what each is for.")
             }
             Section {
                 Picker("Follow along", selection: followBinding) {

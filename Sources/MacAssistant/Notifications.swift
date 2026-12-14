@@ -34,13 +34,13 @@ enum Notifier {
             UNNotificationCategory(identifier: Category.result, actions: [open], intentIdentifiers: [], options: []),
             UNNotificationCategory(identifier: Category.liveView, actions: [watch], intentIdentifiers: [], options: []),
         ])
-        Task {
-            // Ask only when the system has not been asked, and say so if it was refused.
-            if await authorization() == .notDetermined {
-                NSApp.activate(ignoringOtherApps: true)
-                _ = try? await center.requestAuthorization(options: [.alert, .sound])
-            }
-        }
+    }
+
+    /// Shows the system's own permission prompt. Called from the setup assistant, in context.
+    static func requestAuthorization() async {
+        guard available else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        _ = try? await center.requestAuthorization(options: [.alert, .sound])
     }
 
     /// What the system lets this app do with notifications right now.
