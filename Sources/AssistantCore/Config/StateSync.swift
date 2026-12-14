@@ -43,6 +43,14 @@ public struct StateSync: Sendable {
     public func sync() throws -> Report {
         guard FileManager.default.fileExists(atPath: copy.appendingPathComponent(".git").path) else { throw SyncError("Sync is not set up. Set sync.remote and run setup first.") }
         try Self.ensureIdentity(in: copy)
+        // A fresh clone of an empty-looking checkout: adopt what is already on GitHub before adding local state.
+        if (try? Self.run("git", ["rev-parse", "HEAD"], in: copy)) == nil {
+            _ = try? Self.run("git", ["fetch", "origin"], in: copy)
+            for branch in ["main", "master"] where (try? Self.run("git", ["rev-parse", "origin/\(branch)"], in: copy)) != nil {
+                _ = try Self.run("git", ["checkout", "-B", branch, "origin/\(branch)"], in: copy)
+                break
+            }
+        }
         try export()
         var changed: [String] = []
         if try !Self.run("git", ["status", "--porcelain"], in: copy).isEmpty {
@@ -57,7 +65,9 @@ public struct StateSync: Sendable {
                 throw SyncError("The same file changed on two machines. Nothing was overwritten. Resolve it in \(copy.path). \(error.localizedDescription)")
             }
         }
-        _ = try Self.run("git", ["push", "-u", "origin", "HEAD"], in: copy)
+        if (try? Self.run("git", ["rev-parse", "HEAD"], in: copy)) != nil {
+            _ = try Self.run("git", ["push", "-u", "origin", "HEAD"], in: copy)
+        }
         changed = try apply()
         return Report(changed: changed, message: changed.isEmpty ? "Up to date." : "Updated \(changed.count) item(s) from GitHub.")
     }
@@ -117,18 +127,22 @@ public struct StateSync: Sendable {
         var changed: [String] = []
         guard fm.fileExists(atPath: source.path) else { return changed }
         var seen = Set<String>()
-        let enumerator = fm.enumerator(at: source, includingPropertiesForKeys: [.isRegularFileKey], options: [])!
-        for case let url as URL in enumerator {
-            let relative = String(url.path.dropFirst(source.path.count + 1))
+        // enumerator(atPath:) yields paths relative to the folder, which avoids /var vs /private/var mismatches.
+        let enumerator = fm.enumerator(atPath: source.path)!
+        for case let relative as String in enumerator {
             if relative.split(separator: "/").contains(".git") { enumerator.skipDescendants(); continue }
-            guard (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { continue }
+            let url = source.appendingPathComponent(relative)
+            var isDirectory: ObjCBool = false
+            guard fm.fileExists(atPath: url.path, isDirectory: &isDirectory), !isDirectory.boolValue else { continue }
             seen.insert(relative)
             let destination = target.appendingPathComponent(relative)
             if try differs(url, destination) { try copyFile(url, to: destination); changed.append("Extensions/" + relative) }
         }
-        if deleting, let existing = fm.enumerator(at: target, includingPropertiesForKeys: [.isRegularFileKey]) {
-            for case let url as URL in existing where (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true {
-                if !seen.contains(String(url.path.dropFirst(target.path.count + 1))) { try? fm.removeItem(at: url) }
+        if deleting, let existing = fm.enumerator(atPath: target.path) {
+            for case let relative as String in existing {
+                var isDirectory: ObjCBool = false
+                let url = target.appendingPathComponent(relative)
+                if fm.fileExists(atPath: url.path, isDirectory: &isDirectory), !isDirectory.boolValue, !seen.contains(relative) { try? fm.removeItem(at: url) }
             }
         }
         return changed
