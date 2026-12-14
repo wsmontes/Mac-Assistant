@@ -27,6 +27,12 @@ struct CompanionSettingsView: View {
                 .onChange(of: sensitivity) { _, value in save("voice.sensitivity", .string(value)) }
                 Toggle("Read answers aloud", isOn: $speak)
                     .onChange(of: speak) { _, on in save("voice.speakReplies", .bool(on)) }
+                if !voice.lastHeard.isEmpty {
+                    LabeledContent("Last heard") { Text(voice.lastHeard).foregroundStyle(.secondary).multilineTextAlignment(.trailing) }
+                }
+                if let issue = voice.issue {
+                    Text("Could not transcribe: \(issue)").font(.callout).foregroundStyle(.orange)
+                }
                 if voice.state == .needsPermission {
                     Text("Allow the microphone in System Settings › Privacy & Security.").font(.callout).foregroundStyle(.orange)
                 }

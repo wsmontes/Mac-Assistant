@@ -10,6 +10,9 @@ final class VoiceController {
 
     private(set) var state: State = .off
     private(set) var lastHeard = ""
+    /// Why the last utterance could not be used (transcription failed), shown in Settings instead of failing silently.
+    private(set) var issue: String?
+    private var lastLanguage: String?
     /// Smoothed microphone loudness, 0…1, for the presence orb.
     private(set) var level: Float = 0
     /// Until this moment, speech is treated as addressed to the assistant without the wake phrase.
@@ -115,10 +118,36 @@ final class VoiceController {
         let wasSpeaking = speaker.isSpeaking
         state = .transcribing
         let rate = sampleRate
-        let language = config.string("voice.language")
+        let configured = config.string("voice.language")
+        let inConversation = Date() < conversationUntil
+        let matcher = WakeWordMatcher(phrases: config.strings("voice.wakePhrases"))
+        // Apple's engine has no language detection, so "auto" tries the user's own languages, the last one that worked first.
+        var languages: [String?] = [configured == "auto" ? nil : configured]
+        if configured == "auto" {
+            var codes: [String] = []
+            for id in Locale.preferredLanguages {
+                let code = Locale(identifier: id).language.languageCode?.identifier ?? id
+                if !codes.contains(code) { codes.append(code) }
+            }
+            if let last = lastLanguage, let index = codes.firstIndex(of: last) { codes.remove(at: index); codes.insert(last, at: 0) }
+            languages = codes.prefix(2).map { Optional($0) }
+        }
         Task {
-            let text = (try? await transcriber.transcribe(samples: samples, sampleRate: rate, language: language == "auto" ? nil : language)) ?? ""
-            handle(text, whileSpeaking: wasSpeaking)
+            var best = ""
+            var bestLanguage: String?
+            var failure: String?
+            for language in languages {
+                do {
+                    let text = try await transcriber.transcribe(samples: samples, sampleRate: rate, language: language).trimmingCharacters(in: .whitespacesAndNewlines)
+                    if best.isEmpty, !text.isEmpty { best = text; bestLanguage = language }
+                    if matcher.match(text) != .ignored || WakeWordMatcher.isStop(text) { best = text; bestLanguage = language; break }
+                    if inConversation, !text.isEmpty { break }
+                } catch {
+                    failure = error.localizedDescription.split(separator: "\n").first.map(String.init) ?? "Transcription failed."
+                }
+            }
+            if best.isEmpty, let failure { issue = failure } else if !best.isEmpty { issue = nil; lastLanguage = bestLanguage }
+            handle(best, whileSpeaking: wasSpeaking)
         }
     }
 

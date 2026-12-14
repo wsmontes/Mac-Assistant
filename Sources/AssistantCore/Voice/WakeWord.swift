@@ -40,7 +40,46 @@ public struct WakeWordMatcher: Sendable {
             while let first = tail.first, ",.:;! ".contains(first) { tail.removeFirst() }
             return Self.normalize(tail).isEmpty ? .wake : .command(tail)
         }
+        return fuzzyMatch(tokens: tokens, folded: folded)
+    }
+
+    /// Words a speech recognizer commonly produces for a short name, even when the user said it correctly.
+    static let soundAlikes: [String: Set<String>] = ["mac": ["mack", "mak", "mec", "max", "mag", "mach", "mark", "neck"]]
+    private static let notGreetings: Set<String> = ["the", "a", "an", "my", "your", "this", "that", "his", "her", "o", "a", "um", "uma", "meu", "seu", "no", "do", "de"]
+
+    /// Second chance for "greeting + name" phrases: recognizers often hear "hey mac" as "game mac" or "oi neck".
+    private func fuzzyMatch(tokens: [String], folded: [String]) -> Result {
+        guard tokens.count >= 2, folded.count == tokens.count else { return .ignored }
+        for phrase in phrases.map({ Self.normalize($0).split(separator: " ").map(String.init) }) where phrase.count == 2 {
+            let greeting = phrase[0], name = phrase[1]
+            let first = folded[0], second = folded[1]
+            guard !second.contains(" "), !first.contains(" ") else { continue }
+            let nameClose = Self.distance(second, name) <= 1 && name.count >= 3
+            let nameAlias = Self.soundAlikes[name]?.contains(second) == true
+            let greetingClose = Self.distance(first, greeting) <= 1
+            let shortLead = first.count <= 4 && !Self.notGreetings.contains(first)
+            guard (greetingClose && (nameClose || nameAlias)) || (nameClose && shortLead) else { continue }
+            var tail = tokens[2...].joined(separator: " ")
+            while let c = tail.first, ",.:;! ".contains(c) { tail.removeFirst() }
+            return Self.normalize(tail).isEmpty ? .wake : .command(tail)
+        }
         return .ignored
+    }
+
+    /// Edit distance between two short words.
+    static func distance(_ a: String, _ b: String) -> Int {
+        let a = Array(a), b = Array(b)
+        if a.isEmpty { return b.count }
+        if b.isEmpty { return a.count }
+        var previous = Array(0...b.count)
+        for i in 1...a.count {
+            var row = [i]
+            for j in 1...b.count {
+                row.append(min(previous[j] + 1, row[j - 1] + 1, previous[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1)))
+            }
+            previous = row
+        }
+        return previous[b.count]
     }
 
     /// Lower case, no accents, no punctuation, single spaces.
