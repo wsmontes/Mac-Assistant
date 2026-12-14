@@ -66,5 +66,6 @@ codesign --force --deep --sign "$IDENTITY" "$APP"
 
 "$LSREGISTER" -f "$PWD/$APP" >/dev/null 2>&1 || true
 
+if [ "${1:-}" = "--no-dmg" ]; then echo "Built $APP"; exit 0; fi
 hdiutil create -volname "$APP_NAME" -srcfolder "$APP" -ov -format UDZO "$DIST/$APP_NAME-$VERSION.dmg" >/dev/null
 echo "Built $APP and $DIST/$APP_NAME-$VERSION.dmg"
