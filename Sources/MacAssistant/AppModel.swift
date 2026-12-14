@@ -50,6 +50,7 @@ enum SidebarItem: Hashable {
     case memory
     case routines
     case activity
+    case task(Int)
     case installed(String)
     case job(UUID)
     case conversation(UUID)
@@ -185,6 +186,13 @@ enum AppModel {
             return (goals[min(index, goals.count - 1)], updates)
         }
         session.replayForPreview(turns, leaveLastRunning: ProcessInfo.processInfo.environment["ASSISTANT_PREVIEW_RUNNING"] != nil)
+    }
+
+    /// Answers an approval wherever it is waiting: the main conversation or one of the spoken tasks.
+    @discardableResult
+    static func respond(toPermission id: UUID, allow: Bool) -> Bool {
+        if agent.respond(toPermission: id, allow: allow) { return true }
+        return companion.tasks.tasks.contains { $0.session.respond(toPermission: id, allow: allow) }
     }
 
     static let agent: AgentSession = {

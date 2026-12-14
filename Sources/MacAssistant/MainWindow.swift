@@ -9,6 +9,8 @@ struct MainWindow: View {
     @Environment(ExtensionHost.self) private var extensions
     @Environment(Composer.self) private var composer
 
+    private let taskCenter = AppModel.companion.tasks
+
     private var pendingApprovals: Int { agent.entries.filter { $0.kind == .permission && $0.resolution == .pending }.count }
 
     var body: some View {
@@ -19,6 +21,16 @@ struct MainWindow: View {
                     .badge(pendingApprovals)
                     .tag(SidebarItem.assistant)
                     .padding(.vertical, 2)
+
+                if !taskCenter.tasks.isEmpty {
+                    Section("Tasks") {
+                        ForEach(taskCenter.tasks.reversed()) { task in
+                            TaskRow(task: task)
+                                .tag(SidebarItem.task(task.number))
+                                .contextMenu { if task.isRunning { Button("Stop") { task.stoppedByUser = true; task.session.cancel() } } }
+                        }
+                    }
+                }
 
                 if !extensions.extensions.isEmpty {
                     Section("Apps") {
@@ -94,6 +106,8 @@ struct MainWindow: View {
             RoutinesView()
         case .activity:
             ActivityView()
+        case .task(let number):
+            if let task = taskCenter.task(number) { AssistantView().environment(task.session) } else { AssistantView() }
         case .installed(let id):
             if let info = extensions.extensions.first(where: { $0.id == id }) { ExtensionDetailView(info: info) } else { AssistantView() }
         case .conversation(let id):
@@ -233,5 +247,29 @@ struct ExtensionRow: View {
         if let w = m.windows?.count, w > 0 { parts.append(w == 1 ? "1 window" : "\(w) windows") }
         if let t = m.tools?.count, t > 0 { parts.append(t == 1 ? "1 tool" : "\(t) tools") }
         return parts.isEmpty ? "Extension" : parts.joined(separator: " · ")
+    }
+}
+
+
+/// One spoken task in the sidebar: a number, what was asked, and what it is doing now.
+struct TaskRow: View {
+    let task: VoiceTask
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ZStack {
+                Circle().stroke(.quaternary, lineWidth: 2)
+                if task.isRunning { ProgressView().controlSize(.small) }
+                else { Text("\(task.number)").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
+            }
+            .frame(width: 20, height: 20)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(task.title).lineLimit(1)
+                Text(task.isRunning ? task.session.activity : "Finished").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
     }
 }

@@ -29,6 +29,7 @@ public final class ConfigStore: @unchecked Sendable {
         ConfigKey(path: "voice.followUpSeconds", kind: .int, defaultValue: 20, summary: "After an answer, how long the assistant keeps listening without the wake phrase."),
         ConfigKey(path: "voice.sensitivity", kind: .string, defaultValue: "normal", summary: "Microphone threshold.", allowed: ["low", "normal", "high"]),
         ConfigKey(path: "voice.language", kind: .string, defaultValue: "auto", summary: "Spoken language code such as pt or en, or auto."),
+        ConfigKey(path: "voice.progressSeconds", kind: .int, defaultValue: 30, summary: "While a spoken task runs, say what it is doing after this many seconds of silence. 0 turns progress updates off."),
         ConfigKey(path: "initiative.routinesEnabled", kind: .bool, defaultValue: true, summary: "Run scheduled routines."),
         ConfigKey(path: "initiative.quietHours", kind: .string, defaultValue: "", summary: "Hours when routines wait and nothing is spoken, like 22:00-07:00. Empty means never."),
         ConfigKey(path: "initiative.dailyRunBudget", kind: .int, defaultValue: 24, summary: "Most routine runs per day. Each run is a model call, so this caps the cost of acting on its own."),

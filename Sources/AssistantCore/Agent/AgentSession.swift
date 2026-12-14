@@ -126,13 +126,20 @@ public final class AgentSession {
         }
     }
 
-    public func send(_ text: String) {
+    /// Prompts sent and not yet answered. More than one means the user redirected the assistant mid-task.
+    private var promptsInFlight = 0
+
+    /// With `steer`, a message sent while the assistant is working replaces the current work: the agent stops where it is
+    /// and carries on from the new instruction, keeping everything it already learned.
+    public func send(_ text: String, steer: Bool = false) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !isBusy else { return }
+        guard !trimmed.isEmpty, !isBusy || steer else { return }
         let before = entries.count
         entries.append(AgentEntry(.user, text: Self.displayText(trimmed)))
+        if isBusy { trail.endTurn(.cancelled) }
         trail.beginTurn(goal: Self.displayText(trimmed))
         isBusy = true
+        promptsInFlight += 1
         Task {
             var outcome = TrailTurn.Outcome.finished
             var failure: String?
@@ -149,6 +156,9 @@ public final class AgentSession {
                 outcome = .failed
                 failure = error.localizedDescription
             }
+            promptsInFlight = max(0, promptsInFlight - 1)
+            // A newer instruction replaced this prompt; its own completion closes the turn.
+            if promptsInFlight > 0 { return }
             trail.endTurn(outcome, failure: failure)
             isBusy = false
             let answer = entries.dropFirst(before).last { $0.kind == .assistant }?.text ?? ""
@@ -185,6 +195,12 @@ public final class AgentSession {
         }
     }
 
+    /// Approvals waiting for an answer, oldest first.
+    public var pendingApprovals: [AgentEntry] { entries.filter { $0.kind == .permission && $0.resolution == .pending } }
+
+    /// What the assistant is doing right now, in a few words.
+    public var activity: String { trail.current?.headline ?? "" }
+
     public func cancel() {
         guard let connection, let sessionID else { return }
         for entry in entries where entry.kind == .permission && entry.resolution == .pending { settle(entry, with: nil) }
@@ -201,6 +217,7 @@ public final class AgentSession {
         toolEntries.removeAll()
         resolvers.removeAll()
         isBusy = false
+        promptsInFlight = 0
         connectionState = .idle
         Task { await old?.stop() }
     }

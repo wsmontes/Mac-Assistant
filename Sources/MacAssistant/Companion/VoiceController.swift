@@ -28,7 +28,10 @@ final class VoiceController {
     private var captured: [Float] = []
     private var preRoll: [[Float]] = []
     private var sampleRate = 16_000.0
-    private var lastTurnWasVoice = false
+    /// Spoken delegations run here, side by side, so the assistant is never tied up with one thing.
+    var tasks: TaskCenter?
+    /// Lines waiting for a gap: the assistant does not talk over the user.
+    private var spokenQueue: [String] = []
 
     /// Writes what the voice pipeline heard and decided, only when `defaults write com.wsmontes.mac-assistant voiceDebug -bool true`.
     private static func debug(_ line: String) {
@@ -50,6 +53,7 @@ final class VoiceController {
             guard let self else { return }
             self.extendConversation()
             if self.state == .speaking { self.state = .listening }
+            self.pump()
         }
     }
 
@@ -120,7 +124,7 @@ final class VoiceController {
             finishUtterance()
         case .discarded:
             captured = []
-            if state == .hearing { state = .listening }
+            if state == .hearing { state = .listening; pump() }
         case nil:
             if gate.isSpeaking { captured += samples }
         }
@@ -173,60 +177,82 @@ final class VoiceController {
     }
 
     private func handle(_ text: String, whileSpeaking: Bool) {
-        defer { if state == .transcribing { state = speaker.isSpeaking ? .speaking : .listening } }
+        defer {
+            if state == .transcribing { state = speaker.isSpeaking ? .speaking : .listening }
+            pump()
+        }
         let spoken = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !spoken.isEmpty else { return }
         lastHeard = spoken
-        Self.debug("handle \"\(spoken)\" whileSpeaking=\(whileSpeaking) busy=\(agent.isBusy) inConversation=\(Date() < conversationUntil)")
-        if WakeWordMatcher.isStop(spoken), whileSpeaking || agent.isBusy {
-            speaker.stop()
-            agent.cancel()
+        let inConversation = Date() < conversationUntil
+        Self.debug("handle \"\(spoken)\" whileSpeaking=\(whileSpeaking) busy=\(agent.isBusy) tasks=\(tasks?.running.count ?? 0) inConversation=\(inConversation)")
+        let working = agent.isBusy || tasks?.hasActive == true
+        if WakeWordMatcher.isStop(spoken), whileSpeaking || working {
+            silence()
+            if agent.isBusy { agent.cancel() }
+            tasks?.handle(spoken)
             return
         }
-        if whileSpeaking { return }
         let matcher = WakeWordMatcher(phrases: config.strings("voice.wakePhrases"))
         switch matcher.match(spoken) {
         case .command(let command):
-            send(command)
+            // Talking over the assistant is an interruption: it stops mid-sentence and listens.
+            if whileSpeaking { silence() }
+            dispatch(command)
         case .wake:
+            if whileSpeaking { silence() }
             extendConversation()
             NSSound(named: "Tink")?.play()
         case .ignored:
-            if Date() < conversationUntil, !agent.isBusy { send(spoken) }
+            if whileSpeaking { return }
+            if inConversation { dispatch(spoken) }
         }
     }
 
-    private func send(_ text: String) {
-        guard !agent.isBusy else { Self.debug("send skipped: agent busy"); return }
-        Self.debug("send \"\(text)\"")
-        lastTurnWasVoice = true
+    private func dispatch(_ text: String) {
         extendConversation()
-        agent.send("[voice] " + text)
+        Self.debug("dispatch \"\(text)\"")
+        tasks?.handle(text)
+    }
+
+    // MARK: Speaking
+
+    /// Says something about a task. It waits while the user is talking, and a long queue drops its oldest lines.
+    func announce(_ text: String) {
+        guard isListening else { return }
+        spokenQueue.append(text)
+        if spokenQueue.count > 6 { spokenQueue.removeFirst() }
+        pump()
+    }
+
+    /// Stops talking and forgets what was waiting to be said.
+    func silence() {
+        spokenQueue.removeAll()
+        speaker.stop()
+        if state == .speaking { state = .listening }
+    }
+
+    func pump() {
+        guard state == .listening, !speaker.isSpeaking, !spokenQueue.isEmpty else { return }
+        state = .speaking
+        speaker.speak(spokenQueue.removeFirst())
     }
 
     private func extendConversation() {
         conversationUntil = Date().addingTimeInterval(Double(max(config.int("voice.followUpSeconds"), 0)))
     }
 
-    /// Called by the app when the assistant finishes any turn.
-    func turnFinished(_ answer: String) {
-        defer { lastTurnWasVoice = false }
-        guard lastTurnWasVoice, config.bool("voice.speakReplies"), isListening, !answer.isEmpty else { return }
-        state = .speaking
-        speaker.speak(answer)
-    }
-
     /// Says something unprompted (a routine result, or the `speak` tool).
     func say(_ text: String) {
         guard !QuietHours.contains(Date(), spec: config.string("initiative.quietHours")) else { return }
-        speaker.speak(text)
-        if isListening { state = .speaking }
+        if isListening { announce(text) } else { speaker.speak(text) }
     }
 
     /// Re-reads settings the assistant may have changed.
     func syncWithConfig() {
         if config.bool("voice.enabled") { if state == .off { start() } } else if isListening { stop() }
         applySensitivity()
+        pump()
     }
 }
 

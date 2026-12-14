@@ -8,6 +8,7 @@ final class Companion {
     let config = ConfigStore()
     let routines = RoutineStore()
     let voice: VoiceController
+    let tasks: TaskCenter
     private let orb: PresenceOrbController
     private var orbTimer: Timer?
     private let agent: AgentSession
@@ -21,6 +22,14 @@ final class Companion {
     init(agent: AgentSession) {
         self.agent = agent
         voice = VoiceController(agent: agent, config: config)
+        let settings = config
+        tasks = TaskCenter(
+            makeSession: { AgentSession(policy: AgentSettings.policy(), configProvider: AgentSettings.launchConfig) },
+            progressSeconds: { settings.int("voice.progressSeconds") }
+        )
+        voice.tasks = tasks
+        tasks.announce = { [weak voice] in voice?.announce($0) }
+        tasks.stopSpeaking = { [weak voice] in voice?.silence() }
         orb = PresenceOrbController(voice: voice, agent: agent)
         agent.onTurnFinished = { [weak self] answer in self?.turnFinished(answer) }
         StageController.shared.onSay = { [weak agent] text in agent?.send(text) }
@@ -41,6 +50,7 @@ final class Companion {
 
     private func tick() {
         voice.syncWithConfig()
+        tasks.tick()
         let remote = config.string("sync.remote")
         if config.bool("sync.auto"), !remote.isEmpty, Date().timeIntervalSince(lastSync) > 900 {
             lastSync = Date()
@@ -69,8 +79,6 @@ final class Companion {
                 Notifier.post(id: UUID(), heading: routine.title, body: String(answer.prefix(200)))
                 if voice.isListening { voice.say(answer) }
             }
-        } else {
-            voice.turnFinished(answer)
         }
     }
 

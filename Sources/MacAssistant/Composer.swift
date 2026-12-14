@@ -18,12 +18,13 @@ final class Composer {
     func remove(_ url: URL) { attachments.removeAll { $0 == url } }
 
     func send(to agent: AgentSession) {
-        guard canSend, !agent.isBusy else { return }
+        guard canSend else { return }
         var prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if prompt.isEmpty { prompt = "Look at what I attached and tell me what you can do with it." }
         if !attachments.isEmpty { prompt += "\n\nAttached:\n" + attachments.map { "- \($0.path)" }.joined(separator: "\n") }
         AppModel.lastSend = Date()
-        agent.send(prompt)
+        // Sending while the assistant works redirects it, the same as saying "actually…" out loud.
+        agent.send(prompt, steer: true)
         text = ""
         attachments = []
     }

@@ -55,6 +55,15 @@ struct MenuBarView: View {
                 Divider()
                 appsRow
             }
+            if !AppModel.companion.tasks.running.isEmpty {
+                Divider()
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(AppModel.companion.tasks.running) { task in
+                        Button { show(.task(task.number)) } label: { TaskRow(task: task).contentShape(Rectangle()) }.buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 8)
+            }
             if hasBackgroundWork {
                 Divider()
                 background

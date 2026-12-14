@@ -236,6 +236,9 @@ public enum AgentPrompts {
         short, natural sentences with no lists or markdown. Messages that start with "[routine]" come from a schedule you \
         created: do the task, and speak up only if there is something worth the user's attention; otherwise end with the \
         single word "quiet".
+        The user may have handed you this as one of several tasks that run side by side, and may speak to you again while \
+        you work. A new message that arrives mid-task is a change of plan or an addition: follow it, and carry on from what \
+        you already found instead of starting over or repeating finished steps.
         Before a long or risky job, say your plan in two to four short lines first, then do it.
         When you finish, say briefly what you produced and where it is.
         """

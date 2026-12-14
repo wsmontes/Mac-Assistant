@@ -214,8 +214,8 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
             case "approval":
                 guard let raw = info["entry"] as? String, let id = UUID(uuidString: raw) else { return }
                 switch action {
-                case "allow" where (info["risk"] as? String) != "high": AppModel.agent.respond(toPermission: id, allow: true)
-                case "deny": AppModel.agent.respond(toPermission: id, allow: false)
+                case "allow" where (info["risk"] as? String) != "high": AppModel.respond(toPermission: id, allow: true)
+                case "deny": AppModel.respond(toPermission: id, allow: false)
                 default: AppModel.show(.assistant)
                 }
             case "watch":
