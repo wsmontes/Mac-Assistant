@@ -1,0 +1,34 @@
+import AVFoundation
+
+enum AudioExtractorError: LocalizedError {
+    case noAudioTrack
+    case exportFailed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .noAudioTrack: "The file has no audio track."
+        case .exportFailed(let reason): "Could not read audio: \(reason)"
+        }
+    }
+}
+
+enum AudioExtractor {
+    /// Exports the audio track of any AVFoundation-readable file to a temporary m4a.
+    static func extractAudio(from url: URL) async throws -> URL {
+        let asset = AVURLAsset(url: url)
+        guard try await !asset.loadTracks(withMediaType: .audio).isEmpty else {
+            throw AudioExtractorError.noAudioTrack
+        }
+        guard let session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) else {
+            throw AudioExtractorError.exportFailed("export session unavailable")
+        }
+        let out = FileManager.default.temporaryDirectory
+            .appendingPathComponent("whisper-mac-\(UUID().uuidString).m4a")
+        do {
+            try await session.export(to: out, as: .m4a)
+        } catch {
+            throw AudioExtractorError.exportFailed(error.localizedDescription)
+        }
+        return out
+    }
+}
