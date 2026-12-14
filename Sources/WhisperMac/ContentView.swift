@@ -5,13 +5,21 @@ import WhisperMacCore
 @MainActor
 final class TranscriptionViewModel: ObservableObject {
     @Published var fileURL: URL?
+    @Published var engine: Engine = AppleSpeechTranscriber.isAvailable ? .apple : .whisper
     @Published var model: WhisperModel = .base
     @Published var language: String = "auto"
     @Published var segments: [Segment] = []
     @Published var isWorking = false
     @Published var errorMessage: String?
 
+    enum Engine: String, CaseIterable, Identifiable {
+        case apple = "Apple (built-in)"
+        case whisper = "Whisper"
+        var id: String { rawValue }
+    }
+
     private let transcriber = Transcriber()
+    private let appleTranscriber = AppleSpeechTranscriber()
 
     func run() {
         guard let fileURL else { return }
@@ -19,10 +27,16 @@ final class TranscriptionViewModel: ObservableObject {
         errorMessage = nil
         segments = []
         let model = model
+        let engine = engine
         let language = language == "auto" ? nil : language
         Task {
             do {
-                segments = try await transcriber.transcribe(fileURL: fileURL, model: model, language: language)
+                switch engine {
+                case .whisper:
+                    segments = try await transcriber.transcribe(fileURL: fileURL, model: model, language: language)
+                case .apple:
+                    segments = try await appleTranscriber.transcribe(fileURL: fileURL, language: language)
+                }
             } catch {
                 errorMessage = error.localizedDescription
             }
@@ -51,8 +65,15 @@ struct ContentView: View {
         VStack(spacing: 12) {
             dropZone
             HStack {
-                Picker("Model", selection: $vm.model) {
-                    ForEach(WhisperModel.allCases) { Text($0.displayName).tag($0) }
+                Picker("Engine", selection: $vm.engine) {
+                    ForEach(TranscriptionViewModel.Engine.allCases) { engine in
+                        Text(engine.rawValue).tag(engine)
+                    }
+                }
+                if vm.engine == .whisper {
+                    Picker("Model", selection: $vm.model) {
+                        ForEach(WhisperModel.allCases) { Text($0.displayName).tag($0) }
+                    }
                 }
                 Picker("Language", selection: $vm.language) {
                     ForEach(languages, id: \.0) { Text($0.1).tag($0.0) }
@@ -60,7 +81,7 @@ struct ContentView: View {
                 Button("Transcribe") { vm.run() }
                     .disabled(vm.fileURL == nil || vm.isWorking)
             }
-            if vm.isWorking { ProgressView("Transcribing… the first run downloads the model.") }
+            if vm.isWorking { ProgressView("Transcribing… the first run may download a model.") }
             if let error = vm.errorMessage { Text(error).foregroundStyle(.red) }
             List(vm.segments.indices, id: \.self) { Text(vm.segments[$0].text) }
             HStack {
