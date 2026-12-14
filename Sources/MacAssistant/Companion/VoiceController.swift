@@ -10,6 +10,8 @@ final class VoiceController {
 
     private(set) var state: State = .off
     private(set) var lastHeard = ""
+    /// Smoothed microphone loudness, 0…1, for the presence orb.
+    private(set) var level: Float = 0
     /// Until this moment, speech is treated as addressed to the assistant without the wake phrase.
     private(set) var conversationUntil = Date.distantPast
 
@@ -85,6 +87,7 @@ final class VoiceController {
     private func consume(_ samples: [Float], level: Float) {
         // While the assistant talks, the microphone would hear it, so only a stop command is listened for.
         guard state == .listening || state == .hearing || state == .speaking else { return }
+        self.level = self.level * 0.6 + min(level * 12, 1) * 0.4
         let seconds = Double(samples.count) / sampleRate
         if !gate.isSpeaking {
             preRoll.append(samples)

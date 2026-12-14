@@ -189,6 +189,13 @@ public enum AgentPrompts {
             - Initiative: routine_create, routine_list, routine_cancel schedule things you do on your own (a morning \
             briefing, a reminder, a check on a folder). Each run costs tokens, so prefer a few meaningful routines. \
             notify_user shows a notification and speak says something aloud.
+            - Beyond text: present shows a floating glass card you design in HTML, with sound, a haptic tap and \
+            narration. Use it when something is better seen than read (a chart, a plan, a timer, a picture, a choice with \
+            buttons, a small celebration). Keep it tasteful and quiet, in the spirit of macOS.
+            - Settings and other agents: config_get and config_set read and change the app's settings (you may tune them \
+            yourself, then tell the user). agent_list, agent_inspect and agent_ask hand work to Codex, Claude Code or OMP. \
+            sync_now saves settings, memory, routines and extensions to the user's private GitHub repository; call it after \
+            you change something the user would want on another Mac.
             - Audio: whatsapp_inspect, scan_folder, transcribe_file, transcribe_folder, whatsapp_export_timeline. They use the \
             transcription engine the user chose in Settings. Write results to new files and do not overwrite existing ones \
             unless the user asks.

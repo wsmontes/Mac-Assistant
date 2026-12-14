@@ -123,6 +123,15 @@ let companionTools: [JSONValue] = [
      "inputSchema": schema(["key": prop("string", "Dotted key such as voice.enabled.")], required: []), "annotations": ro],
     ["name": "config_set", "description": "Voice, initiative and agent settings can only be changed by the user. Change a setting. Known keys are type-checked. custom.<name> holds your own settings. agents.<id> defines another agent as an object with executable, arguments (must include {prompt}), name, configFiles, timeoutSeconds, enabled. Value null restores the default. Changes apply within seconds.",
      "inputSchema": schema(["key": prop("string", "Dotted key."), "value": ["description": "New value (any JSON)."]], required: ["key", "value"]), "annotations": rw],
+    ["name": "present", "description": "Go beyond text: show the user a living card in a floating glass panel. You write a self-contained HTML page (inline CSS, JS, SVG, canvas, CSS animations; images as data: URIs; no network). The page gets the macOS theme and a transparent background over the system blur, so design for light and dark. Use it for visual answers, charts, timers, mood pieces, cards with buttons, small games. Links with href \"macassistant-say:text\" send that text back to you as the user's reply. Optional sound, haptic tap and narration read aloud.",
+     "inputSchema": schema([
+        "title": prop("string", "Short title, also used for accessibility."), "html": prop("string", "The page body or a full HTML document."),
+        "width": prop("integer", "Points. Default 420."), "height": prop("integer", "Points. Default 300."),
+        "placement": ["type": "string", "enum": ["center", "corner", "top", "fullscreen"], "description": "Default center."],
+        "seconds": prop("integer", "Fade out after this many seconds. 0 (default) stays until closed."),
+        "sound": ["type": "string", "enum": .array(StageStore.sounds.map { .string($0) })], "narration": prop("string", "Read aloud while showing."),
+        "haptic": prop("boolean", "Tap the trackpad when it appears. Default true."),
+     ], required: ["title", "html"]), "annotations": rw],
     ["name": "sync_status", "description": "Show whether GitHub sync is set up and when it last ran.", "inputSchema": schema([:], required: []), "annotations": ro],
     ["name": "sync_now", "description": "Save settings, memory, routines and extensions to the private GitHub state repository and bring in changes from other machines. The first call needs repo (owner/name); it is created as a private repository if missing. API keys are never synced.",
      "inputSchema": schema(["repo": prop("string", "owner/name. Saved to sync.remote.")], required: []), "annotations": rw],
@@ -402,6 +411,20 @@ func runTool(_ name: String, _ args: JSONValue, progressToken: JSONValue?) async
         guard let key = args["key"]?.string else { throw ToolFailure(message: "Missing key.") }
         do { try config.set(key, args["value"] ?? .null, as: .assistant) } catch { throw ToolFailure(message: error.localizedDescription) }
         return ["saved": true, "key": .string(key), "value": config.get(key) ?? .null]
+
+    case "present":
+        let scene = try StageStore().save(
+            title: args["title"]?.string ?? "Mac Assistant", html: args["html"]?.string ?? "",
+            width: args["width"]?.int ?? 420, height: args["height"]?.int ?? 300,
+            placement: StageScene.Placement(rawValue: args["placement"]?.string ?? "") ?? .center,
+            seconds: args["seconds"]?.int ?? 0, sound: args["sound"]?.string, narration: args["narration"]?.string,
+            haptic: args["haptic"]?.bool ?? true)
+        let open = Process()
+        open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        open.arguments = ["-g", "macassistant://present?id=\(scene.id)"]
+        try open.run(); open.waitUntilExit()
+        guard open.terminationStatus == 0 else { throw ToolFailure(message: "Mac Assistant could not be reached.") }
+        return ["shown": true, "id": .string(scene.id)]
 
     case "sync_status":
         return ["status": .string(StateSync().status()), "remote": .string(config.string("sync.remote")), "auto": .bool(config.bool("sync.auto"))]

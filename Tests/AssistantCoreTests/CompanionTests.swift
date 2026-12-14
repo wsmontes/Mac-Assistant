@@ -157,3 +157,17 @@ final class StateSyncTests: XCTestCase {
         XCTAssertEqual(try b.sync().changed, [], "second sync has nothing to apply")
     }
 }
+
+final class StageStoreTests: XCTestCase {
+    func testSaveLoadValidateAndPrune() throws {
+        let store = StageStore(root: FileManager.default.temporaryDirectory.appendingPathComponent("stage-\(UUID().uuidString)"))
+        let scene = try store.save(title: "Plan", html: "<h1>Hi</h1>", width: 5000, sound: "Glass")
+        XCTAssertEqual(store.load(scene.id), scene)
+        XCTAssertEqual(scene.width, 1600, "size is clamped")
+        XCTAssertNil(store.load("../etc/passwd"))
+        XCTAssertThrowsError(try store.save(title: "x", html: ""))
+        XCTAssertThrowsError(try store.save(title: "x", html: "<p>", sound: "Airhorn"))
+        for i in 0..<55 { _ = try store.save(title: "\(i)", html: "<p>\(i)</p>") }
+        XCTAssertEqual(store.recent(limit: 100).count, 50, "old scenes are pruned")
+    }
+}

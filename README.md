@@ -18,6 +18,8 @@ Transcribing audio, video and WhatsApp exports is one of the things it can do, n
 - **Memory.** Durable facts live in `Memory.json`, and a capped digest is added to each conversation.
 - **One config file.** `~/Library/Application Support/MacAssistant/Config.json` holds every setting. Known keys are type-checked, `custom.*` is free-form, and the assistant reads and edits it with `config_get` and `config_set`.
 - **Other agents.** `agent_list`, `agent_inspect` and `agent_ask` run Codex (`codex exec`), Claude Code (`claude -p`) and OMP, and read their `config.toml`, `AGENTS.md`, `CLAUDE.md` and `settings.json`. Add any CLI agent with `config_set agents.<id>`.
+- **Beyond the text box.** With `present` the assistant designs a floating glass card in HTML (charts, timers, plans, choices with buttons, small celebrations) with an optional system sound, a trackpad tap and narration. Links of the form `macassistant-say:text` send a reply back. Scenes have no network or disk access. While it hears, thinks or speaks, a small presence orb at the top of the screen breathes with your voice.
+- **GitHub as memory.** `sync_now` (or `sync.auto`, every 15 minutes) keeps settings, memory, routines and extensions in a private repository you own, created with `gh` if missing. Every change is a commit, so any Mac can restore it. API keys stay in the Keychain and are never synced.
 - **Open standards, local first.** Agent Client Protocol and MCP for agents and tools, JSON Schema for manifests, JSON files for state, git for history, `macassistant://` links, system speech and voices. Everything is a plain file you can read and edit.
 
 ## Extensions

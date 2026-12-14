@@ -8,6 +8,8 @@ final class Companion {
     let config = ConfigStore()
     let routines = RoutineStore()
     let voice: VoiceController
+    private let orb: PresenceOrbController
+    private var orbTimer: Timer?
     private let agent: AgentSession
     private var pending: [Routine] = []
     private var currentRoutine: Routine?
@@ -19,13 +21,20 @@ final class Companion {
     init(agent: AgentSession) {
         self.agent = agent
         voice = VoiceController(agent: agent, config: config)
+        orb = PresenceOrbController(voice: voice, agent: agent)
         agent.onTurnFinished = { [weak self] answer in self?.turnFinished(answer) }
+        StageController.shared.onSay = { [weak agent] text in agent?.send(text) }
+        StageController.shared.speak = { [weak voice] text in voice?.say(text) }
     }
 
     func start() {
         // Cheap local checks every few seconds. The model is only called when a routine is due or the user speaks.
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
+        }
+        // The orb follows voice state closely; this check is local and costs nothing.
+        orbTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.orb.update() }
         }
         tick()
     }
@@ -71,6 +80,10 @@ final class Companion {
         switch url.host {
         case "speak":
             voice.say(value("text") ?? "")
+            return true
+        case "present":
+            guard let id = value("id"), let scene = StageStore().load(id) else { return true }
+            StageController.shared.show(scene)
             return true
         case "notify":
             Notifier.post(id: UUID(), heading: value("title") ?? "Mac Assistant", body: value("body") ?? "")
