@@ -15,3 +15,16 @@ final class WakeFuzzyTests: XCTestCase {
         XCTAssertEqual(m.match("que horas são"), .ignored)
     }
 }
+
+final class GoodbyeTests: XCTestCase {
+    func testEndsTheSession() {
+        for phrase in ["Tchau!", "Valeu, tchau", "É só isso", "Obrigado, é só isso.", "That's all", "Bye"] {
+            XCTAssertTrue(WakeWordMatcher.isGoodbye(phrase), phrase)
+        }
+    }
+    func testOrdinaryRequestsDoNot() {
+        for phrase in ["Abre o Facebook", "Me diz o tchau em japonês e depois abre o Safari", "Quanto é 2 mais 2"] {
+            XCTAssertFalse(WakeWordMatcher.isGoodbye(phrase), phrase)
+        }
+    }
+}

@@ -14,6 +14,8 @@ final class VoiceTask: Identifiable {
     private(set) var result = ""
     var lastSpokenProgress = Date()
     var stoppedByUser = false
+    /// The user closed this task's bubble.
+    var dismissed = false
     nonisolated var id: Int { number }
     var isRunning: Bool { session.isBusy }
 
@@ -25,6 +27,33 @@ final class VoiceTask: Identifiable {
 
     func markFinished(result: String) { finishedAt = Date(); self.result = result }
     func markRunning() { finishedAt = nil; stoppedByUser = false; lastSpokenProgress = Date() }
+
+    func stop() { stoppedByUser = true; session.cancel() }
+
+    /// How far along, from the plan the task wrote for itself, or from its steps.
+    var progress: (done: Int, total: Int)? { session.trail.current?.progress }
+
+    /// What the task is doing now, in plain words, for its bubble.
+    var line: String {
+        switch state {
+        case "waiting_for_approval": return "Waiting for your approval"
+        case "running":
+            guard let turn = session.trail.current else { return "Starting…" }
+            if let step = turn.steps.last(where: { $0.state == .running }) {
+                return step.title.hasPrefix("$") ? "Running a command" : TrailLabel.step(step)
+            }
+            return turn.items.first(where: { $0.state == .running })?.title ?? "Thinking…"
+        case "finished": return result.isEmpty ? "Done" : TrailText.firstSentence(Speaker.plain(result), limit: 160)
+        case "failed": return session.trail.current?.failure ?? "Something went wrong"
+        case "stopped": return "Stopped"
+        default: return ""
+        }
+    }
+
+    var elapsedLabel: String {
+        let seconds = Int((finishedAt ?? Date()).timeIntervalSince(startedAt))
+        return String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
 
     var state: String {
         if session.pendingApprovals.first != nil { return "waiting_for_approval" }
@@ -85,6 +114,13 @@ final class TaskCenter {
     }
 
     var running: [VoiceTask] { tasks.filter(\.isRunning) }
+    /// The tasks that have a bubble on screen: working, waiting on the user, or just finished.
+    var bubbles: [VoiceTask] {
+        tasks.filter { task in
+            !task.dismissed && (task.isRunning || !task.session.pendingApprovals.isEmpty
+                                || (task.finishedAt.map { Date().timeIntervalSince($0) < 25 } ?? false))
+        }
+    }
     var hasActive: Bool { !running.isEmpty }
     func task(_ number: Int) -> VoiceTask? { tasks.first { $0.number == number } }
 
@@ -107,7 +143,7 @@ final class TaskCenter {
             return
         }
         spoken = ""
-        let state = tasks.suffix(6).map { "Task \($0.number) '\($0.title)': \($0.state)\($0.isRunning ? ", " + $0.session.activity : "")" }
+        let state = tasks.suffix(6).filter { !$0.dismissed || $0.isRunning }.map { "Task \($0.number) '\($0.title)': \($0.state)\($0.line.isEmpty ? "" : " — " + $0.line)" }
         let context = state.isEmpty ? "" : "\n[tasks]\n" + state.joined(separator: "\n")
         AppModel.lastSend = Date()
         let message = "[voice] " + text + context
@@ -265,10 +301,10 @@ final class TaskCenter {
             for task in running where Date().timeIntervalSince(task.lastSpokenProgress) > Double(interval) && task.session.pendingApprovals.isEmpty {
                 task.lastSpokenProgress = Date()
                 let language = language(of: task.title)
-                var doing = task.session.activity
-                guard !doing.isEmpty, doing != "Thinking…" else { continue }
-                // Shell commands and long titles do not read well aloud.
-                if doing.hasPrefix("$") || doing.count > 90 { doing = language == "pt" ? "executando um comando" : "running a command" }
+                var doing = task.line
+                guard !doing.isEmpty, doing != "Thinking…", doing != "Starting…" else { continue }
+                // Long lines do not read well aloud.
+                if doing.count > 90 { doing = language == "pt" ? "executando um comando" : "running a command" }
                 announce(Words.say(.progress(task.number, doing), in: language))
             }
         }
@@ -311,8 +347,15 @@ final class TaskCenter {
     Several tasks can run at the same time. Never say you cannot do two things at once, and never wait for a task.
     If the user only chats or asks something you know, answer directly without a task.
 
-    If the user changes their mind, adds something, or corrects a task that is running, call task_steer with the complete new instruction. \
-    If the request is unrelated to the running tasks, start a new task instead. If it is unclear which task they mean, ask a very short question. \
+    The conversation stays open after the user calls you, so they keep talking without a wake phrase and may mix several things. \
+    Decide for each sentence:
+    - It builds on a task, running or already finished (it continues, corrects, refines or uses its result: "agora abre meu perfil" after a task that opened a site, \
+    "na verdade só HJC", "e também no eBay", "resume isso"): call task_steer on that task with the complete new instruction, including what it already did and what still applies. \
+    A finished task keeps its context, so steering it continues the same work.
+    - It is a different job that has nothing to do with the tasks: call task_start, even while others run.
+    - It is chat or a question you can answer: answer directly.
+    - It is not meant for you (people talking nearby, the TV, half a sentence, a thought out loud): reply with exactly: quiet
+    If it is truly unclear which task they mean, ask one very short question. \
     To stop one task call task_stop, to stop everything call task_stop_all.
 
     Each message from the user ends with a [tasks] list of what is running or finished. Use it, or call task_list or task_result, \

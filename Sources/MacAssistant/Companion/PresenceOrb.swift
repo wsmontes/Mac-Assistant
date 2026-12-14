@@ -2,60 +2,13 @@ import AppKit
 import SwiftUI
 import AssistantCore
 
-/// A small living orb at the top of the screen while the assistant hears, thinks or speaks. It never takes focus
-/// and ignores clicks, so it is felt rather than used.
-@MainActor
-final class PresenceOrbController {
-    private var panel: NSPanel?
-    private let voice: VoiceController
-    private let agent: AgentSession
-
-    init(voice: VoiceController, agent: AgentSession) {
-        self.voice = voice
-        self.agent = agent
-    }
-
-    /// Called on every companion tick and state change.
-    func update() {
-        let visible = [.hearing, .transcribing, .speaking].contains(voice.state) || (voice.isListening && agent.isBusy)
-        if visible { show() } else { hide() }
-    }
-
-    private func show() {
-        let panel = self.panel ?? make()
-        self.panel = panel
-        guard !panel.isVisible else { return }
-        if let screen = NSScreen.main {
-            let size = panel.frame.size
-            panel.setFrameOrigin(NSPoint(x: screen.frame.midX - size.width / 2, y: screen.visibleFrame.maxY - size.height - 6))
-        }
-        panel.alphaValue = 0
-        panel.orderFrontRegardless()
-        NSAnimationContext.runAnimationGroup { $0.duration = 0.25; panel.animator().alphaValue = 1 }
-    }
-
-    private func hide() {
-        guard let panel, panel.isVisible else { return }
-        NSAnimationContext.runAnimationGroup({ $0.duration = 0.35; panel.animator().alphaValue = 0 }, completionHandler: { panel.orderOut(nil) })
-    }
-
-    private func make() -> NSPanel {
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 160, height: 56), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.level = .statusBar
-        panel.hidesOnDeactivate = false   // these panels matter most while another app is in front
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.ignoresMouseEvents = true
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-        panel.contentView = NSHostingView(rootView: PresenceOrb(voice: voice, agent: agent))
-        return panel
-    }
-}
-
+/// The orb and its one-word state. It sits at the top of the session panel.
 struct PresenceOrb: View {
     let voice: VoiceController
-    let agent: AgentSession
+    /// The conductor is working out an answer.
+    let thinking: Bool
+    /// A session is open and nothing is happening: the assistant is waiting for you.
+    let ready: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var colors: [Color] {
@@ -71,7 +24,7 @@ struct PresenceOrb: View {
         case .hearing: "Listening"
         case .transcribing: "Understanding"
         case .speaking: "Speaking"
-        default: agent.isBusy ? "Thinking" : ""
+        default: thinking ? "Thinking" : (ready ? "Ready" : "")
         }
     }
 

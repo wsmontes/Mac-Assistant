@@ -9,7 +9,7 @@ final class Companion {
     let routines = RoutineStore()
     let voice: VoiceController
     let tasks: TaskCenter
-    private let orb: PresenceOrbController
+    private let panel: SessionPanelController
     private var orbTimer: Timer?
     private let agent: AgentSession
     private var pending: [Routine] = []
@@ -29,9 +29,9 @@ final class Companion {
             conductorModel: { settings.string("voice.conductorModel") }
         )
         voice.tasks = tasks
+        panel = SessionPanelController(voice: voice, tasks: tasks)
         tasks.announce = { [weak voice] in voice?.announce($0) }
         tasks.stopSpeaking = { [weak voice] in voice?.silence() }
-        orb = PresenceOrbController(voice: voice, agent: agent)
         agent.onTurnFinished = { [weak self] answer in self?.turnFinished(answer) }
         StageController.shared.onSay = { [weak agent] text in agent?.send(text) }
         StageController.shared.speak = { [weak voice] text in voice?.say(text) }
@@ -44,7 +44,7 @@ final class Companion {
         }
         // The orb follows voice state closely; this check is local and costs nothing.
         orbTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.orb.update() }
+            Task { @MainActor in self?.panel.update() }
         }
         tick()
     }
@@ -52,6 +52,7 @@ final class Companion {
     private func tick() {
         voice.syncWithConfig()
         tasks.tick()
+        voice.keepSessionOpen(whileWorking: tasks.hasActive)
         let remote = config.string("sync.remote")
         if config.bool("sync.auto"), !remote.isEmpty, Date().timeIntervalSince(lastSync) > 900 {
             lastSync = Date()
@@ -97,7 +98,7 @@ final class Companion {
         case "hear":
             // Developer aid: put a sentence to the voice assistant as if it had been spoken. Only while voice debugging is on.
             guard UserDefaults.standard.bool(forKey: "voiceDebug"), let text = value("text") else { return true }
-            tasks.handle(text)
+            voice.simulate(text)
             return true
         case "notify":
             Notifier.post(id: UUID(), heading: value("title") ?? "Mac Assistant", body: value("body") ?? "")

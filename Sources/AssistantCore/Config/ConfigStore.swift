@@ -26,7 +26,7 @@ public final class ConfigStore: @unchecked Sendable {
         ConfigKey(path: "voice.enabled", kind: .bool, defaultValue: false, summary: "Listen for the wake phrase in the background (on-device, no tokens until the phrase is heard)."),
         ConfigKey(path: "voice.wakePhrases", kind: .strings, defaultValue: .array(WakeWordMatcher.defaultPhrases.map { .string($0) }), summary: "Phrases that wake the assistant."),
         ConfigKey(path: "voice.speakReplies", kind: .bool, defaultValue: true, summary: "Read answers aloud when the question was spoken."),
-        ConfigKey(path: "voice.followUpSeconds", kind: .int, defaultValue: 45, summary: "After an answer, how long the assistant keeps listening without the wake phrase."),
+        ConfigKey(path: "voice.followUpSeconds", kind: .int, defaultValue: 120, summary: "How long a voice session stays open after the last thing said or done, so you can keep talking without the wake phrase. It also stays open while tasks are working."),
         ConfigKey(path: "voice.sensitivity", kind: .string, defaultValue: "normal", summary: "Microphone threshold.", allowed: ["low", "normal", "high"]),
         ConfigKey(path: "voice.language", kind: .string, defaultValue: "auto", summary: "Spoken language code such as pt or en, or auto."),
         ConfigKey(path: "voice.progressSeconds", kind: .int, defaultValue: 30, summary: "While a spoken task runs, say what it is doing after this many seconds of silence. 0 turns progress updates off."),

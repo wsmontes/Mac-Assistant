@@ -89,6 +89,15 @@ public struct WakeWordMatcher: Sendable {
             .split(separator: " ").joined(separator: " ")
     }
 
+    /// Ends a voice session: "that's all", "thanks, bye".
+    public static func isGoodbye(_ transcript: String) -> Bool {
+        let words = normalize(transcript)
+        let exact: Set<String> = ["tchau", "ate logo", "e so isso", "so isso", "era so isso", "pode parar de ouvir", "encerrar", "fim", "bye", "goodbye", "thats all", "that s all", "that is all", "see you"]
+        if exact.contains(words) { return true }
+        // "valeu, tchau" / "obrigado, é só isso"
+        return words.split(separator: " ").count <= 5 && (words.hasSuffix(" tchau") || words.hasSuffix(" e so isso") || words.hasSuffix(" bye") || words.hasSuffix(" ate logo"))
+    }
+
     /// Words that cancel everything running, not just the sentence being spoken.
     public static func isStopAll(_ transcript: String) -> Bool {
         ["para tudo", "pare tudo", "cancela tudo", "cancelar tudo", "cancela todas", "para todas", "stop everything", "cancel everything", "stop all", "cancel all"].contains(normalize(transcript))

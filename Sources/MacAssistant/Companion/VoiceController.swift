@@ -18,6 +18,11 @@ final class VoiceController {
     private(set) var level: Float = 0
     /// Until this moment, speech is treated as addressed to the assistant without the wake phrase.
     private(set) var conversationUntil = Date.distantPast
+    /// True from "Oi Mac" until the session times out or the user says goodbye. While open, no wake phrase is needed.
+    var isSessionOpen: Bool { isListening && Date() < conversationUntil }
+    /// The line shown as a subtitle: what was just heard, or what the assistant is saying.
+    private(set) var caption: (text: String, isAssistant: Bool)?
+    private var captionToken = 0
 
     private let engine = AVAudioEngine()
     private let speaker = Speaker()
@@ -193,6 +198,12 @@ final class VoiceController {
             tasks?.handle(spoken)
             return
         }
+        if inConversation, WakeWordMatcher.isGoodbye(spoken) {
+            silence()
+            closeSession()
+            announce(NLLanguageRecognizer.dominantLanguage(for: spoken)?.rawValue == "en" ? "Talk to you later." : "Até logo.")
+            return
+        }
         let matcher = WakeWordMatcher(phrases: config.strings("voice.wakePhrases"))
         switch matcher.match(spoken) {
         case .command(let command):
@@ -205,13 +216,18 @@ final class VoiceController {
             NSSound(named: "Tink")?.play()
         case .ignored:
             if whileSpeaking { return }
-            if inConversation { dispatch(spoken) }
+            // Inside an open session everything is for the assistant, but a stray word or two is noise, not a request.
+            if inConversation, spoken.split(whereSeparator: \.isWhitespace).count >= 2 { dispatch(spoken) }
         }
     }
+
+    /// Developer aid behind `macassistant://hear`: treat a sentence as if it had been spoken to the assistant.
+    func simulate(_ text: String) { dispatch(text) }
 
     private func dispatch(_ text: String) {
         extendConversation()
         Self.debug("dispatch \"\(text)\"")
+        showCaption(text, assistant: false, seconds: 5)
         tasks?.handle(text)
     }
 
@@ -236,7 +252,29 @@ final class VoiceController {
     func pump() {
         guard state == .listening, !speaker.isSpeaking, !spokenQueue.isEmpty else { return }
         state = .speaking
-        speaker.speak(spokenQueue.removeFirst())
+        let line = spokenQueue.removeFirst()
+        showCaption(line, assistant: true, seconds: 10)
+        speaker.speak(line)
+    }
+
+    private func showCaption(_ text: String, assistant: Bool, seconds: Double) {
+        captionToken += 1
+        let token = captionToken
+        caption = (text, assistant)
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            if self?.captionToken == token { self?.caption = nil }
+        }
+    }
+
+    /// Keeps the session open while tasks are working, so the user can come back to them without the wake phrase.
+    func keepSessionOpen(whileWorking working: Bool) {
+        if working, isSessionOpen { extendConversation() }
+    }
+
+    private func closeSession() {
+        conversationUntil = .distantPast
+        caption = nil
     }
 
     private func extendConversation() {
