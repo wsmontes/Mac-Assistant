@@ -1,4 +1,5 @@
 import AVFoundation
+import NaturalLanguage
 import AppKit
 import AssistantCore
 
@@ -28,6 +29,19 @@ final class VoiceController {
     private var preRoll: [[Float]] = []
     private var sampleRate = 16_000.0
     private var lastTurnWasVoice = false
+
+    /// Writes what the voice pipeline heard and decided, only when `defaults write com.wsmontes.mac-assistant voiceDebug -bool true`.
+    private static func debug(_ line: String) {
+        guard UserDefaults.standard.bool(forKey: "voiceDebug") else { return }
+        let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("MacAssistant/voice-debug.log")
+        let entry = "\(ISO8601DateFormatter().string(from: Date())) \(line)\n"
+        if let handle = try? FileHandle(forWritingTo: url) {
+            handle.seekToEndOfFile(); handle.write(Data(entry.utf8)); try? handle.close()
+        } else {
+            try? entry.write(to: url, atomically: true, encoding: .utf8)
+        }
+    }
 
     init(agent: AgentSession, config: ConfigStore) {
         self.agent = agent
@@ -115,6 +129,7 @@ final class VoiceController {
     private func finishUtterance() {
         let samples = captured
         captured = []
+        Self.debug("utterance \(String(format: "%.1f", Double(samples.count) / sampleRate))s languages=\(Locale.preferredLanguages)")
         let wasSpeaking = speaker.isSpeaking
         state = .transcribing
         let rate = sampleRate
@@ -135,14 +150,20 @@ final class VoiceController {
         Task {
             var best = ""
             var bestLanguage: String?
+            var bestLooksRight = false
             var failure: String?
             for language in languages {
                 do {
                     let text = try await transcriber.transcribe(samples: samples, sampleRate: rate, language: language).trimmingCharacters(in: .whitespacesAndNewlines)
-                    if best.isEmpty, !text.isEmpty { best = text; bestLanguage = language }
+                    Self.debug("lang=\(language ?? "nil") heard=\"\(text)\" match=\(matcher.match(text))")
+                    // Without a wake phrase to go on, keep the reading whose text really is in the language it was decoded as.
+                    let spokenAs = language.flatMap { NLLanguage(rawValue: $0) }
+                    let looksRight = spokenAs == nil || NLLanguageRecognizer.dominantLanguage(for: text) == spokenAs
+                    if !text.isEmpty, best.isEmpty || (looksRight && !bestLooksRight) { best = text; bestLanguage = language; bestLooksRight = looksRight }
                     if matcher.match(text) != .ignored || WakeWordMatcher.isStop(text) { best = text; bestLanguage = language; break }
                     if inConversation, !text.isEmpty { break }
                 } catch {
+                    Self.debug("lang=\(language ?? "nil") ERROR \(error.localizedDescription.prefix(200))")
                     failure = error.localizedDescription.split(separator: "\n").first.map(String.init) ?? "Transcription failed."
                 }
             }
@@ -156,6 +177,7 @@ final class VoiceController {
         let spoken = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !spoken.isEmpty else { return }
         lastHeard = spoken
+        Self.debug("handle \"\(spoken)\" whileSpeaking=\(whileSpeaking) busy=\(agent.isBusy) inConversation=\(Date() < conversationUntil)")
         if WakeWordMatcher.isStop(spoken), whileSpeaking || agent.isBusy {
             speaker.stop()
             agent.cancel()
@@ -175,7 +197,8 @@ final class VoiceController {
     }
 
     private func send(_ text: String) {
-        guard !agent.isBusy else { return }
+        guard !agent.isBusy else { Self.debug("send skipped: agent busy"); return }
+        Self.debug("send \"\(text)\"")
         lastTurnWasVoice = true
         extendConversation()
         agent.send("[voice] " + text)
