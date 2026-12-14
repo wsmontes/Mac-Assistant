@@ -20,7 +20,7 @@ public struct SpeechGate: Sendable {
     private var speechTime = 0.0
     private var silenceTime = 0.0
 
-    public init(threshold: Float = 0.015, minimumSpeech: Double = 0.4, endSilence: Double = 0.8, maximumSpeech: Double = 30) {
+    public init(threshold: Float = 0.015, minimumSpeech: Double = 0.25, endSilence: Double = 0.8, maximumSpeech: Double = 30) {
         self.threshold = threshold
         self.minimumSpeech = minimumSpeech
         self.endSilence = endSilence
@@ -31,7 +31,8 @@ public struct SpeechGate: Sendable {
 
     /// Feed one loudness reading (RMS, 0…1) covering `seconds` of audio.
     public mutating func feed(level: Float, seconds: Double) -> Event? {
-        let loud = level >= threshold
+        // Once speech has begun, a softer sound still counts as speech, so the dip between two words or a quiet "c" does not cut it short.
+        let loud = level >= (speaking ? threshold * 0.55 : threshold)
         if !speaking {
             guard loud else { return nil }
             speaking = true

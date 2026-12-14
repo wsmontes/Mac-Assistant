@@ -40,7 +40,11 @@ public struct WakeWordMatcher: Sendable {
             while let first = tail.first, ",.:;! ".contains(first) { tail.removeFirst() }
             return Self.normalize(tail).isEmpty ? .wake : .command(tail)
         }
-        return fuzzyMatch(tokens: tokens, folded: folded)
+        let fuzzy = fuzzyMatch(tokens: tokens, folded: folded)
+        if fuzzy != .ignored { return fuzzy }
+        // A short call often loses its last word to the recognizer: "Oi Mac" comes back as just "Oi".
+        if words.count == 1, ["oi", "ei", "hey"].contains(words[0]) { return .wake }
+        return .ignored
     }
 
     /// Words a speech recognizer commonly produces for a short name, even when the user said it correctly.

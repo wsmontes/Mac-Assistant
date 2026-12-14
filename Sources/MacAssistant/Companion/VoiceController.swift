@@ -109,8 +109,12 @@ final class VoiceController {
         }
     }
 
+    /// How far above the room's own noise a sound must be to count as speech.
+    private var noiseMultiplier: Float { switch config.string("voice.sensitivity") { case "low": 6; case "high": 2.5; default: 4 } }
+    private var noiseFloor: Float = 0.004
+
     private func applySensitivity() {
-        gate.threshold = switch config.string("voice.sensitivity") { case "low": 0.03; case "high": 0.008; default: 0.015 }
+        gate.threshold = min(max(noiseFloor * noiseMultiplier, 0.006), 0.03)
     }
 
     private func consume(_ samples: [Float], level: Float) {
@@ -118,12 +122,15 @@ final class VoiceController {
         guard state == .listening || state == .hearing || state == .speaking else { return }
         self.level = self.level * 0.6 + min(level * 12, 1) * 0.4
         let seconds = Double(samples.count) / sampleRate
+        // Learn how loud this room is when nobody is talking, so a quiet voice in a quiet room is still heard.
+        if !gate.isSpeaking, level < gate.threshold { noiseFloor = noiseFloor * 0.98 + level * 0.02; applySensitivity() }
         if !gate.isSpeaking {
             preRoll.append(samples)
             if preRoll.count > 8 { preRoll.removeFirst() }
         }
         switch gate.feed(level: level, seconds: seconds) {
         case .speechStarted:
+            Self.debug("gate: speech started level=\(String(format: "%.3f", level)) threshold=\(gate.threshold) state=\(state)")
             captured = preRoll.flatMap { $0 }
             preRoll = []
             if state == .listening { state = .hearing }
@@ -131,6 +138,7 @@ final class VoiceController {
             captured += samples
             finishUtterance()
         case .discarded:
+            Self.debug("gate: discarded as too short")
             captured = []
             if state == .hearing { state = .listening; pump() }
         case nil:
