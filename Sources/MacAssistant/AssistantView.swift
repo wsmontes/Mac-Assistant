@@ -7,6 +7,7 @@ struct AssistantView: View {
     @Environment(AgentSession.self) private var agent
     @Environment(Composer.self) private var composer
     @AppStorage(DefaultsKey.agentModel) private var preferredModel = ""
+    @AppStorage("linearChat") private var linearChat = false
     @State private var isTargeted = false
     @State private var notificationStatus: UNAuthorizationStatus = .authorized
     @Environment(\.openWindow) private var openWindow
@@ -14,7 +15,7 @@ struct AssistantView: View {
     var body: some View {
         VStack(spacing: 0) {
             banner
-            if agent.entries.isEmpty { AssistantHome() } else { transcript }
+            if agent.entries.isEmpty { AssistantHome() } else if linearChat || agent.trail.turns.isEmpty { transcript } else { TrailView() }
             ComposerBar()
         }
         .task { notificationStatus = await Notifier.authorization() }
@@ -32,6 +33,8 @@ struct AssistantView: View {
                     } label: { Label("Model", systemImage: "cpu") }
                     .help("Choose the model")
                 }
+                Toggle(isOn: $linearChat) { Label("Linear", systemImage: "list.bullet") }
+                    .help(linearChat ? "Show the conversation as a trail" : "Show the conversation as a plain list")
                 Button { agent.newChat() } label: { Label("New Chat", systemImage: "square.and.pencil") }
                     .help("Start a new chat").keyboardShortcut("n").disabled(agent.entries.isEmpty)
             }
@@ -274,7 +277,7 @@ struct ComposerBar: View {
 
 // MARK: - Messages
 
-private struct MessageView: View {
+struct MessageView: View {
     let entry: AgentEntry
     @Environment(AgentSession.self) private var agent
 

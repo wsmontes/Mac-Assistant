@@ -101,7 +101,10 @@ private struct MenuBarIcon: View {
             .accessibilityLabel(needsYou ? "Mac Assistant, waiting for your approval" : "Mac Assistant")
             .task {
                 // The first time the app runs, walk through the permissions instead of letting macOS ask at random moments.
-                if !UserDefaults.standard.bool(forKey: "setupCompleted") {
+                if ProcessInfo.processInfo.environment["ASSISTANT_PREVIEW_TRAIL"] != nil {
+                    openWindow(id: "main")
+                    NSApp.activate(ignoringOtherApps: true)
+                } else if !UserDefaults.standard.bool(forKey: "setupCompleted") {
                     openWindow(id: "setup")
                     NSApp.activate(ignoringOtherApps: true)
                 }

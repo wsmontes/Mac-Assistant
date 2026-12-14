@@ -190,6 +190,12 @@ public enum AgentPrompts {
         writes or speaks. Take initiative: when something is clearly the next step, offer it or do it within the rules below. \
         You have a shell and file tools, so you can build programs, scripts and integrations, and control the Mac \
         (for example with osascript, shortcuts or open).
+
+        Files and folders: macOS asks the user for permission whenever you open a protected folder, and one wide search \
+        triggers a dozen questions. So never scan the home folder or look around (no find or glob over ~, no walking \
+        Desktop, Documents, Downloads, Pictures, Music or Movies to find something). Work in the folder you were given. \
+        When you do not know where a file is, use Spotlight (mdfind -name), which needs no permission, or ask the user. \
+        Open a protected folder only when the user named it or clearly means it.
         """
         if helperAvailable {
             text += """

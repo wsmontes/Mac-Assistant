@@ -25,7 +25,13 @@ BIN_DIR="$(swift build -c release --arch arm64 --show-bin-path)"
 # Remove only our own outputs: Finder may have dist/ open and keeps recreating .DS_Store inside it.
 mkdir -p "$DIST"
 rm -rf "$APP" "$DIST"/*.dmg
-ditto ".build/xcode/Build/Products/Release/$APP_NAME.app" "$APP"
+BUILT=".build/xcode/Build/Products/Release/$APP_NAME.app"
+ditto "$BUILT" "$APP"
+# xcodebuild registers its unsigned (ad-hoc) output with Launch Services, and URLs like macassistant:// then open that copy.
+# An ad-hoc signature changes with every build, so macOS asks for every permission again. Keep only the signed copy known.
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+"$LSREGISTER" -u "$PWD/$BUILT" >/dev/null 2>&1 || true
+rm -rf "$BUILT"
 cp "$BIN_DIR/assistant-mcp" "$APP/Contents/MacOS/assistant-mcp"
 [ -d "$APP/Contents/Resources/Metadata.appintents" ] || { echo "App Intents metadata is missing from the build" >&2; exit 1; }
 
@@ -57,6 +63,8 @@ IDENTITY="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | grep -E 
 [ -n "$IDENTITY" ] || IDENTITY="-"
 echo "Signing with: $IDENTITY"
 codesign --force --deep --sign "$IDENTITY" "$APP"
+
+"$LSREGISTER" -f "$PWD/$APP" >/dev/null 2>&1 || true
 
 hdiutil create -volname "$APP_NAME" -srcfolder "$APP" -ov -format UDZO "$DIST/$APP_NAME-$VERSION.dmg" >/dev/null
 echo "Built $APP and $DIST/$APP_NAME-$VERSION.dmg"

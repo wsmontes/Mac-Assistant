@@ -73,6 +73,8 @@ public final class AgentSession {
     public enum ConnectionState: Equatable { case idle, starting, ready, failed(String) }
 
     public private(set) var entries: [AgentEntry] = []
+    /// The same conversation as a tree of plan, steps, thoughts and subagents. `entries` stays for everything that reads it.
+    public private(set) var trail = TrailBuilder()
     public private(set) var isBusy = false
     public private(set) var connectionState: ConnectionState = .idle
     public private(set) var models: [AgentModel] = []
@@ -129,18 +131,25 @@ public final class AgentSession {
         guard !trimmed.isEmpty, !isBusy else { return }
         let before = entries.count
         entries.append(AgentEntry(.user, text: Self.displayText(trimmed)))
+        trail.beginTurn(goal: Self.displayText(trimmed))
         isBusy = true
         Task {
+            var outcome = TrailTurn.Outcome.finished
+            var failure: String?
             do {
                 try await ensureConnected()
                 guard let connection, let sessionID else { throw ACPError(message: "Not connected.") }
-                _ = try await connection.request("session/prompt", [
+                let result = try await connection.request("session/prompt", [
                     "sessionId": .string(sessionID),
                     "prompt": [["type": "text", "text": .string(trimmed)]],
                 ])
+                if result["stopReason"]?.string == "cancelled" { outcome = .cancelled }
             } catch {
                 addNotice(error.localizedDescription)
+                outcome = .failed
+                failure = error.localizedDescription
             }
+            trail.endTurn(outcome, failure: failure)
             isBusy = false
             let answer = entries.dropFirst(before).last { $0.kind == .assistant }?.text ?? ""
             let closing = answer.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -158,6 +167,24 @@ public final class AgentSession {
         return prompt
     }
 
+    /// Fills the conversation from recorded agent updates, so the interface can be looked at without running the agent.
+    /// With `leaveLastRunning`, the last turn stops partway and stays in progress.
+    public func replayForPreview(_ turns: [(goal: String, updates: [JSONValue])], leaveLastRunning: Bool = false) {
+        var clock = Date().addingTimeInterval(-300)
+        for (index, turn) in turns.enumerated() {
+            let isLast = index == turns.count - 1
+            let updates = isLast && leaveLastRunning ? Array(turn.updates.prefix(turn.updates.count * 6 / 10)) : turn.updates
+            entries.append(AgentEntry(.user, text: turn.goal))
+            trail.beginTurn(goal: turn.goal, at: clock)
+            for update in updates {
+                clock = clock.addingTimeInterval(0.4)
+                trail.apply(update, at: clock)
+            }
+            if !(isLast && leaveLastRunning) { trail.endTurn(at: clock) } else { isBusy = true }
+            clock = clock.addingTimeInterval(20)
+        }
+    }
+
     public func cancel() {
         guard let connection, let sessionID else { return }
         for entry in entries where entry.kind == .permission && entry.resolution == .pending { settle(entry, with: nil) }
@@ -170,6 +197,7 @@ public final class AgentSession {
         sessionID = nil
         eventTask?.cancel()
         entries.removeAll()
+        trail = TrailBuilder()
         toolEntries.removeAll()
         resolvers.removeAll()
         isBusy = false
@@ -323,6 +351,7 @@ public final class AgentSession {
     }
 
     private func handleUpdate(_ update: JSONValue) {
+        trail.apply(update)
         switch update["sessionUpdate"]?.string {
         case "agent_message_chunk":
             guard let chunk = update["content"]?["text"]?.string else { return }

@@ -168,6 +168,25 @@ enum AppModel {
         }
     }
 
+    /// Developer aid: ASSISTANT_PREVIEW_TRAIL=<folder of .jsonl captures> shows them as conversation turns, without the agent.
+    private static func previewTrail(in folder: String, on session: AgentSession) {
+        let files = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter { $0.hasSuffix(".jsonl") }.sorted()
+        let goals = [
+            "Faça um plano curto e depois descubra onde o chat é desenhado em Sources/MacAssistant e quantos arquivos Swift há em Sources/AssistantCore. Só leitura.",
+            "Use dois subagentes em paralelo para listar os arquivos Swift de Agent e de Companion e me diga os dois totais.",
+        ]
+        let turns = files.enumerated().map { index, name -> (goal: String, updates: [JSONValue]) in
+            let text = (try? String(contentsOfFile: folder + "/" + name, encoding: .utf8)) ?? ""
+            let updates = text.split(separator: "\n").compactMap { line -> JSONValue? in
+                guard let message = try? JSONDecoder().decode(JSONValue.self, from: Data(line.utf8)),
+                      message["method"]?.string == "session/update" else { return nil }
+                return message["params"]?["update"]
+            }
+            return (goals[min(index, goals.count - 1)], updates)
+        }
+        session.replayForPreview(turns, leaveLastRunning: ProcessInfo.processInfo.environment["ASSISTANT_PREVIEW_RUNNING"] != nil)
+    }
+
     static let agent: AgentSession = {
         _ = migrated
         let session = AgentSession(policy: AgentSettings.policy(), configProvider: AgentSettings.launchConfig)
@@ -179,6 +198,7 @@ enum AppModel {
             Task { if await Notifier.authorization() != .authorized { QuickPanelController.shared.show(focus: false) } }
         }
         session.onPermissionResolved = { entry in Notifier.remove([entry.id.uuidString]) }
+        if let folder = ProcessInfo.processInfo.environment["ASSISTANT_PREVIEW_TRAIL"] { previewTrail(in: folder, on: session) }
         session.onActivity = { event in
             activity.append(event)
             guard event.kind == .finished else { return }
