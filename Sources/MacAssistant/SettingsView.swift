@@ -1,6 +1,7 @@
 import AppKit
 import ServiceManagement
 import SwiftUI
+import UserNotifications
 import AssistantCore
 
 struct SettingsView: View {
@@ -24,6 +25,8 @@ private struct GeneralSettings: View {
     @AppStorage(DefaultsKey.notify) private var notify = true
     @AppStorage(DefaultsKey.quickPanel) private var quickPanel = true
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var followTick = 0
+    @State private var notificationStatus: UNAuthorizationStatus = .authorized
 
     var body: some View {
         Form {
@@ -43,10 +46,49 @@ private struct GeneralSettings: View {
                 Text("Opens a small panel from any app. Turn this off if another app uses the same shortcut.")
             }
             Section {
-                Toggle("Notify when something finishes", isOn: $notify)
+                Picker("Follow along", selection: followBinding) {
+                    Text("Quiet").tag("quiet")
+                    Text("Glance").tag("glance")
+                    Text("Watch").tag("watch")
+                }
+                .pickerStyle(.segmented)
+                Toggle("Notify when something finishes or needs you", isOn: $notify)
+                if notificationStatus != .authorized && notificationStatus != .provisional {
+                    HStack {
+                        Label("macOS has notifications \(Notifier.authorizationName(notificationStatus)) for Mac Assistant.", systemImage: "bell.slash")
+                            .font(.callout).foregroundStyle(.orange)
+                        Spacer()
+                        Button("Open Settings") { NSWorkspace.shared.open(Notifier.settingsURL) }.controlSize(.small)
+                    }
+                }
+                Toggle("Let the assistant’s model write notification text", isOn: narrateBinding)
+            } header: {
+                Text("Following the assistant")
+            } footer: {
+                Text(followHelp)
             }
         }
         .formStyle(.grouped)
+        .task { notificationStatus = await Notifier.authorization() }
+    }
+
+    private var followBinding: Binding<String> {
+        Binding(get: { AppModel.companion.config.string("follow.mode") },
+                set: { try? AppModel.companion.config.set("follow.mode", .string($0)); followTick += 1 })
+    }
+
+    private var narrateBinding: Binding<Bool> {
+        Binding(get: { AppModel.companion.config.bool("notifications.narrate") },
+                set: { try? AppModel.companion.config.set("notifications.narrate", .bool($0)); followTick += 1 })
+    }
+
+    private var followHelp: String {
+        _ = followTick
+        switch AppModel.companion.config.string("follow.mode") {
+        case "quiet": return "Only approvals and finished work reach you. Nothing else interrupts."
+        case "watch": return "Also shows a small floating window of any app the assistant operates, in any Space. Needs Screen Recording."
+        default: return "Adds the menu bar status, and a notification with a Watch button when the assistant works in another app."
+        }
     }
 
     private func setLaunchAtLogin(_ enable: Bool) {

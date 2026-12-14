@@ -143,6 +143,34 @@ let companionTools: [JSONValue] = [
      "inputSchema": schema(["agent": prop("string", "Agent id from agent_list."), "prompt": prop("string", "The task."), "directory": prop("string", "Working folder.")], required: ["agent", "prompt"]), "annotations": rw],
 ]
 
+let liveViewTools: [JSONValue] = [
+    ["name": "live_view_show",
+     "description": "Show the user a small floating live view of an app's window while you operate it, so they can watch even from another Space. Call this before you act in a browser or any other app. Shown only if the user chose to watch.",
+     "inputSchema": schema(["app": prop("string", "Name of the app, for example Google Chrome."), "window": prop("string", "Part of the window title, if the app has several windows."),
+                            "caption": prop("string", "What you are doing, in a few words.")], required: ["app"]),
+     "annotations": ["readOnlyHint": false, "destructiveHint": false]],
+    ["name": "live_view_caption",
+     "description": "Update the line of text under the live view with what you are doing now.",
+     "inputSchema": schema(["text": prop("string", "A few words about the current step.")], required: ["text"]),
+     "annotations": ["readOnlyHint": false, "destructiveHint": false]],
+    ["name": "live_view_hide",
+     "description": "Close the live view when you are done with the other app.",
+     "inputSchema": schema([:], required: []),
+     "annotations": ["readOnlyHint": false, "destructiveHint": false]],
+]
+
+func openAppURL(host: String, _ items: [String: String]) throws {
+    var components = URLComponents()
+    components.scheme = "macassistant"
+    components.host = host
+    components.queryItems = items.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+    let open = Process()
+    open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+    open.arguments = [components.string ?? ""]
+    try open.run(); open.waitUntilExit()
+    guard open.terminationStatus == 0 else { throw ToolFailure(message: "Mac Assistant could not be reached.") }
+}
+
 // MARK: Helpers
 
 struct ToolFailure: Error { var message: String }
@@ -285,6 +313,17 @@ func runTool(_ name: String, _ args: JSONValue, progressToken: JSONValue?) async
                 "voiceNotesTranscribed": .number(Double(transcripts.count)),
                 "transcriptionFailures": .object(failures.mapValues { .string($0) }),
                 "filesWritten": .array(written), "skippedBecauseTheyExist": .array(skipped)]
+
+    case "live_view_show":
+        guard let app = args["app"]?.string, !app.isEmpty else { throw ToolFailure(message: "Missing argument: app") }
+        try openAppURL(host: "live-view", ["app": app, "title": args["window"]?.string ?? "", "caption": args["caption"]?.string ?? ""])
+        return ["requested": true]
+    case "live_view_caption":
+        try openAppURL(host: "live-view-caption", ["text": args["text"]?.string ?? ""])
+        return ["requested": true]
+    case "live_view_hide":
+        try openAppURL(host: "live-view-hide", [:])
+        return ["requested": true]
 
     case "extension_docs":
         try extensions.bootstrap()
@@ -483,7 +522,7 @@ while let line = readLine(strippingNewline: true) {
     case "ping":
         reply([:])
     case "tools/list":
-        reply(["tools": .array(tools + extensionTools + companionTools)])
+        reply(["tools": .array(tools + extensionTools + liveViewTools + companionTools)])
     case "tools/call":
         let name = params["name"]?.string ?? ""
         do {

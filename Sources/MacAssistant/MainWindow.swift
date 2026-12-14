@@ -36,6 +36,7 @@ struct MainWindow: View {
                 Section("Mind") {
                     Label("Memory", systemImage: "brain").tag(SidebarItem.memory).padding(.vertical, 2)
                     Label("Routines", systemImage: "clock").tag(SidebarItem.routines).padding(.vertical, 2)
+                    Label("Activity", systemImage: "list.bullet.rectangle").tag(SidebarItem.activity).padding(.vertical, 2)
                 }
 
                 if !library.conversations.isEmpty || !queue.jobs.isEmpty {
@@ -91,6 +92,8 @@ struct MainWindow: View {
             MemoryView()
         case .routines:
             RoutinesView()
+        case .activity:
+            ActivityView()
         case .installed(let id):
             if let info = extensions.extensions.first(where: { $0.id == id }) { ExtensionDetailView(info: info) } else { AssistantView() }
         case .conversation(let id):

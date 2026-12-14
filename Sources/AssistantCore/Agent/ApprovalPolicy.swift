@@ -83,6 +83,20 @@ public struct ApprovalPolicy: Equatable, Sendable {
         }
     }
 
+    public enum Risk: String, Sendable { case low, medium, high }
+
+    /// How much an action could hurt. Decided by code, never by a model, so wording can never soften it.
+    public static func risk(of call: ToolCallInfo) -> Risk {
+        if call.kind == "delete" { return .high }
+        if readOnlyKinds.contains(call.kind) { return .low }
+        if let command = command(of: call) {
+            if isDestructive(command) { return .high }
+            if command.range(of: #"(^|[\s;&|(])sudo\s"#, options: .regularExpression) != nil { return .high }
+            if command.range(of: #"(^|[\s;&|(])(chmod|chown)\s+-R"#, options: .regularExpression) != nil { return .high }
+        }
+        return .medium
+    }
+
     /// Tools of this app that only read or notify. Routines may use these when nobody is watching.
     static let unattendedTools: Set<String> = [
         "whatsapp_inspect", "scan_folder", "transcribe_file", "extension_docs", "extension_list", "extension_validate",
@@ -196,6 +210,10 @@ public enum AgentPrompts {
             yourself, then tell the user). agent_list, agent_inspect and agent_ask hand work to Codex, Claude Code or OMP. \
             sync_now saves settings, memory, routines and extensions to the user's private GitHub repository; call it after \
             you change something the user would want on another Mac.
+            - Live view: when you operate another app's window (a browser, Finder, anything), call live_view_show first \
+            with the app name so the user can watch in a small floating window. Update it with live_view_caption as you go \
+            and call live_view_hide when done. If you reach a login, a CAPTCHA or anything only the user can do, say so \
+            and stop, so they can take over.
             - Audio: whatsapp_inspect, scan_folder, transcribe_file, transcribe_folder, whatsapp_export_timeline. They use the \
             transcription engine the user chose in Settings. Write results to new files and do not overwrite existing ones \
             unless the user asks.
@@ -212,6 +230,7 @@ public enum AgentPrompts {
         short, natural sentences with no lists or markdown. Messages that start with "[routine]" come from a schedule you \
         created: do the task, and speak up only if there is something worth the user's attention; otherwise end with the \
         single word "quiet".
+        Before a long or risky job, say your plan in two to four short lines first, then do it.
         When you finish, say briefly what you produced and where it is.
         """
 

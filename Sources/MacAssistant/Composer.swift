@@ -22,6 +22,7 @@ final class Composer {
         var prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if prompt.isEmpty { prompt = "Look at what I attached and tell me what you can do with it." }
         if !attachments.isEmpty { prompt += "\n\nAttached:\n" + attachments.map { "- \($0.path)" }.joined(separator: "\n") }
+        AppModel.lastSend = Date()
         agent.send(prompt)
         text = ""
         attachments = []

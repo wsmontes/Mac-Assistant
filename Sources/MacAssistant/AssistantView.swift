@@ -7,6 +7,7 @@ struct AssistantView: View {
     @Environment(Composer.self) private var composer
     @AppStorage(DefaultsKey.agentModel) private var preferredModel = ""
     @State private var isTargeted = false
+    @State private var notificationsOff = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -14,6 +15,7 @@ struct AssistantView: View {
             if agent.entries.isEmpty { AssistantHome() } else { transcript }
             ComposerBar()
         }
+        .task { notificationsOff = await Notifier.authorization() == .denied }
         .navigationTitle("Assistant")
         .navigationSubtitle(agent.currentModel.map { $0.split(separator: "/").last.map(String.init) ?? $0 } ?? "")
         .toolbar {
@@ -48,6 +50,15 @@ struct AssistantView: View {
                 Spacer()
                 Button("Get OMP") { NSWorkspace.shared.open(URL(string: "https://github.com/can1357/oh-my-pi")!) }.controlSize(.small)
                 SettingsLink { Text("Set Location…") }.controlSize(.small)
+            }
+            .padding(.horizontal, 20).padding(.vertical, 10)
+            .background(.orange.opacity(0.09))
+        } else if notificationsOff {
+            HStack(spacing: 10) {
+                Image(systemName: "bell.slash.fill").foregroundStyle(.orange)
+                Text("Notifications are off, so I can’t tell you when I need approval or finish something while you’re elsewhere.").font(.callout)
+                Spacer()
+                Button("Turn On…") { NSWorkspace.shared.open(Notifier.settingsURL) }.controlSize(.small)
             }
             .padding(.horizontal, 20).padding(.vertical, 10)
             .background(.orange.opacity(0.09))
@@ -300,6 +311,8 @@ private struct MessageView: View {
                     ForEach(entry.options) { option in
                         Button(label(option)) { agent.answer(entry, option: option) }
                             .buttonStyle(.bordered).tint(option.kind.hasPrefix("reject") ? .red : nil)
+                            .accessibilityLabel(label(option))
+                            .accessibilityHint(friendlyStep(entry.text))
                     }
                 }
                 .controlSize(.regular)

@@ -115,6 +115,8 @@ struct MenuBarView: View {
                         ForEach(entry.options.filter { $0.kind == "allow_once" || $0.kind == "reject_once" }) { option in
                             Button(option.kind == "allow_once" ? "Allow" : "Deny") { agent.answer(entry, option: option) }
                                 .buttonStyle(.bordered).tint(option.kind == "reject_once" ? .red : nil).controlSize(.small)
+                                .accessibilityLabel(option.kind == "allow_once" ? "Allow" : "Deny")
+                                .accessibilityHint(friendlyStep(entry.text))
                         }
                     }
                 }

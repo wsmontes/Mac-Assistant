@@ -34,6 +34,8 @@ public final class ConfigStore: @unchecked Sendable {
         ConfigKey(path: "initiative.dailyRunBudget", kind: .int, defaultValue: 24, summary: "Most routine runs per day. Each run is a model call, so this caps the cost of acting on its own."),
         ConfigKey(path: "sync.remote", kind: .string, defaultValue: "", summary: "Private GitHub repository (owner/name) that stores settings, memory, routines and extensions. Created if missing."),
         ConfigKey(path: "sync.auto", kind: .bool, defaultValue: false, summary: "Sync with GitHub every 15 minutes while the app runs."),
+        ConfigKey(path: "notifications.narrate", kind: .bool, defaultValue: true, summary: "Let the model write the text of notifications. Off uses plain fixed wording."),
+        ConfigKey(path: "follow.mode", kind: .string, defaultValue: "glance", summary: "How closely to follow the assistant: quiet (only approvals and results), glance (adds menu bar and status), watch (also shows a live view of other apps it operates).", allowed: ["quiet", "glance", "watch"]),
         ConfigKey(path: "memory.enabled", kind: .bool, defaultValue: true, summary: "Give the assistant its saved memories at the start of each conversation."),
         ConfigKey(path: "memory.digestCharacters", kind: .int, defaultValue: 1500, summary: "Upper bound on memory text added to each conversation (controls token cost)."),
     ]

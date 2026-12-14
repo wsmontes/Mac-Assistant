@@ -39,6 +39,22 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
+  <key>NSScreenCaptureUsageDescription</key><string>Mac Assistant can show a small live view of another app's window while the assistant operates it, so you can watch it work.</string>
+  <key>NSServices</key>
+  <array>
+    <dict>
+      <key>NSMenuItem</key><dict><key>default</key><string>Ask Mac Assistant</string></dict>
+      <key>NSMessage</key><string>askSelection</string>
+      <key>NSPortName</key><string>MacAssistant</string>
+      <key>NSSendTypes</key><array><string>NSStringPboardType</string></array>
+    </dict>
+    <dict>
+      <key>NSMenuItem</key><dict><key>default</key><string>Send to Mac Assistant</string></dict>
+      <key>NSMessage</key><string>sendFiles</string>
+      <key>NSPortName</key><string>MacAssistant</string>
+      <key>NSSendTypes</key><array><string>public.file-url</string></array>
+    </dict>
+  </array>
   <key>NSMicrophoneUsageDescription</key><string>Mac Assistant listens for your wake phrase and transcribes what you say on this Mac.</string>
   <key>NSSpeechRecognitionUsageDescription</key><string>Mac Assistant uses Apple's on-device speech recognition for voice commands.</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>

@@ -27,6 +27,8 @@ public final class AgentEntry: Identifiable {
     /// For a failed tool: what it reported.
     public internal(set) var detail: String?
     public internal(set) var options: [PermissionOption] = []
+    /// For approvals: the action asked about, with its raw input.
+    public internal(set) var call: ToolCallInfo?
     public internal(set) var resolution: Resolution = .automatic
 
     init(_ kind: Kind, text: String = "") {
@@ -77,7 +79,11 @@ public final class AgentSession {
     public private(set) var currentModel: String?
     public var policy: ApprovalPolicy { didSet { if policy != oldValue { needsRestart = true } } }
     /// Called when the agent waits on the user, so the app can bring itself forward.
-    public var onNeedsAttention: (() -> Void)?
+    public var onNeedsAttention: ((AgentEntry) -> Void)?
+    /// Called when an approval was answered, from anywhere (a button, a notification, voice).
+    public var onPermissionResolved: ((AgentEntry) -> Void)?
+    /// Everything notable the assistant does, for the activity log and notifications.
+    public var onActivity: ((ActivityEvent) -> Void)?
     /// True while a scheduled routine runs with nobody watching. Only reading is allowed then, whatever the mode.
     public var isUnattended = false
     /// Called when a prompt has been answered, with the assistant's closing text for that turn.
@@ -123,7 +129,9 @@ public final class AgentSession {
             }
             isBusy = false
             let answer = entries.dropFirst(before).last { $0.kind == .assistant }?.text ?? ""
-            onTurnFinished?(answer.trimmingCharacters(in: .whitespacesAndNewlines))
+            let closing = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+            onActivity?(ActivityEvent(kind: .finished, text: closing.isEmpty ? "Finished" : String(closing.prefix(240)), source: isUnattended ? "routine" : "chat"))
+            onTurnFinished?(closing)
         }
     }
 
@@ -175,6 +183,19 @@ public final class AgentSession {
             entry.resolution = .denied("Cancelled")
         }
         settle(entry, with: option)
+        onPermissionResolved?(entry)
+        onActivity?(ActivityEvent(kind: .approval, text: entry.text, detail: option == nil ? "Cancelled" : (entry.resolution == .allowed ? "Allowed" : "Denied"),
+                                  ok: entry.resolution == .allowed))
+    }
+
+    /// Answers a pending approval by its id. This is how a notification button reaches the session.
+    @discardableResult
+    public func respond(toPermission id: UUID, allow: Bool) -> Bool {
+        guard let entry = entries.first(where: { $0.id == id && $0.kind == .permission && $0.resolution == .pending }) else { return false }
+        let kinds = allow ? ["allow_once", "allow_always"] : ["reject_once", "reject_always"]
+        guard let option = kinds.compactMap({ kind in entry.options.first { $0.kind == kind } }).first else { return false }
+        answer(entry, option: option)
+        return true
     }
 
     // MARK: Connection
@@ -302,12 +323,17 @@ public final class AgentSession {
             if let id = entry.toolCallId { toolEntries[id] = entry }
         case "tool_call_update":
             guard let id = update["toolCallId"]?.string, let entry = toolEntries[id] else { return }
+            let previous = entry.status
             if let status = update["status"]?.string { entry.status = status }
             if entry.status == "failed", let text = update["rawOutput"]?["content"]?[0]?["text"]?.string {
                 let line = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.last { !$0.isEmpty && !$0.hasPrefix("[exit code") }
                 entry.detail = line.map { String($0.prefix(240)) }
             }
             if let title = update["title"]?.string, !title.isEmpty { entry.text = title }
+            if previous != entry.status, entry.status == "completed" || entry.status == "failed",
+               !["read", "search", "think"].contains(entry.toolKind ?? "") {
+                onActivity?(ActivityEvent(kind: .action, text: entry.text, detail: entry.detail, ok: entry.status == "completed", source: isUnattended ? "routine" : "chat"))
+            }
         case "config_option_update":
             readModels(from: update["configOptions"])
         default:
@@ -338,6 +364,7 @@ public final class AgentSession {
                 reply(pick(["allow_once", "allow_always"]))
             } else {
                 entries.append(AgentEntry(.notice, text: "Blocked while you were away: \(call.title). Routines can read and notify, nothing more."))
+                onActivity?(ActivityEvent(kind: .blocked, text: call.title, detail: "Routines can only read and notify", ok: false, source: "routine"))
                 reply(pick(["reject_once", "reject_always"]))
             }
             return
@@ -348,16 +375,18 @@ public final class AgentSession {
         case .deny(let reason):
             let notice = AgentEntry(.notice, text: "Blocked: \(call.title). \(reason)")
             entries.append(notice)
+            onActivity?(ActivityEvent(kind: .blocked, text: call.title, detail: reason, ok: false))
             reply(pick(["reject_once", "reject_always"]))
         case .ask(let reason):
             let entry = AgentEntry(.permission, text: call.title)
             entry.toolKind = call.kind
+            entry.call = call
             entry.options = options
             entry.resolution = .pending
             if let reason { entry.status = reason }
             entries.append(entry)
             resolvers[entry.id] = resolve
-            onNeedsAttention?()
+            onNeedsAttention?(entry)
         }
     }
 

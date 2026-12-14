@@ -40,9 +40,12 @@ struct MacAssistantApp: App {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let servicesProvider = ServicesProvider()
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         applyDockPolicy()
-        Notifier.requestAuthorization()
+        Notifier.start()
+        NSApp.servicesProvider = servicesProvider
         Task { @MainActor in
             _ = AppModel.extensions
             AppModel.companion.start()

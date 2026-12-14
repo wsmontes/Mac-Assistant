@@ -49,6 +49,7 @@ enum SidebarItem: Hashable {
     case assistant
     case memory
     case routines
+    case activity
     case installed(String)
     case job(UUID)
     case conversation(UUID)
@@ -70,19 +71,42 @@ enum AppModel {
     static let queue: JobQueue = {
         _ = migrated
         let queue = JobQueue(settingsProvider: TranscriptionSettings.fromDefaults)
-        queue.onJobFinished = { Notifier.jobFinished(title: $0.title, state: $0.state, id: $0.id) }
+        queue.onJobFinished = {
+            Notifier.jobFinished(title: $0.title, state: $0.state, id: $0.id, segments: $0.segments, seconds: $0.elapsed, engine: $0.engineName)
+        }
         return queue
     }()
 
     static let library: ConversationLibrary = {
         _ = migrated
         let library = ConversationLibrary(settingsProvider: TranscriptionSettings.fromDefaults)
-        library.onJobFinished = { Notifier.jobFinished(title: $0.title, state: $0.state, id: $0.id) }
+        library.onJobFinished = {
+            Notifier.jobFinished(title: $0.title, state: $0.state, id: $0.id, messages: $0.chat?.messages.count ?? 0,
+                                 voiceNotes: $0.transcripts.count, failures: $0.failures.count)
+        }
         return library
     }()
 
     static let navigation = Navigation()
     static let composer = Composer()
+    static let activity = ActivityLog()
+    /// When the current chat turn began, so a long one can be announced when it ends and you are elsewhere.
+    static var lastSend = Date()
+
+    static func show(_ item: SidebarItem) {
+        navigation.selection = item
+        navigation.windowRequest += 1
+    }
+
+    /// Opens what a notification points at: "assistant", "job:<id>" or "conversation:<id>".
+    static func open(item: String) {
+        let parts = item.split(separator: ":", maxSplits: 1).map(String.init)
+        switch parts.first {
+        case "job": if parts.count == 2, let id = UUID(uuidString: parts[1]) { show(.job(id)) }
+        case "conversation": if parts.count == 2, let id = UUID(uuidString: parts[1]) { show(.conversation(id)) }
+        default: show(.assistant)
+        }
+    }
 
     static let extensions: ExtensionHost = {
         _ = migrated
@@ -110,6 +134,35 @@ enum AppModel {
             }
         case "show":
             navigation.windowRequest += 1
+        case "ask":
+            // Lets Shortcuts, scripts and other apps put a question to the assistant: macassistant://ask?q=...&send=1
+            composer.text = value("q") ?? ""
+            QuickPanelController.shared.show()
+            if value("send") == "1" { composer.send(to: agent) }
+        case "quick":
+            QuickPanelController.shared.toggle()
+        case "diagnose":
+            // Writes what the system currently allows to Diagnostics.json, for support and tests.
+            Task {
+                let status = await Notifier.authorization()
+                let report: JSONValue = [
+                    "notifications": .string(Notifier.authorizationName(status)),
+                    "screenRecording": .bool(CGPreflightScreenCaptureAccess()),
+                    "bundle": .string(Bundle.main.bundleIdentifier ?? ""),
+                    "omp": .string(AgentSettings.ompURL?.path ?? ""),
+                    "followMode": .string(companion.config.string("follow.mode")),
+                    "narrate": .bool(companion.config.bool("notifications.narrate")),
+                ]
+                let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("MacAssistant/Diagnostics.json")
+                try? report.serialized(pretty: true).write(to: file, atomically: true, encoding: .utf8)
+            }
+        case "live-view":
+            guard let app = value("app"), !app.isEmpty else { return }
+            LiveViewController.shared.request(app: app, title: value("title"), caption: value("caption") ?? "")
+        case "live-view-caption":
+            LiveViewController.shared.setCaption(value("text") ?? "")
+        case "live-view-hide":
+            LiveViewController.shared.hide()
         default:
             break
         }
@@ -118,10 +171,19 @@ enum AppModel {
     static let agent: AgentSession = {
         _ = migrated
         let session = AgentSession(policy: AgentSettings.policy(), configProvider: AgentSettings.launchConfig)
-        session.onNeedsAttention = {
+        session.onNeedsAttention = { entry in
+            // Tell the user where they are. Do not pull a window in front of whatever they are typing.
             navigation.selection = .assistant
-            navigation.windowRequest += 1
-            Notifier.post(id: UUID(), heading: "Assistant needs approval", body: "Open Mac Assistant to review the action.")
+            Notifier.approvalNeeded(entry)
+            // If the system will not show a notification, put the question where it cannot be missed.
+            Task { if await Notifier.authorization() != .authorized { QuickPanelController.shared.show(focus: false) } }
+        }
+        session.onPermissionResolved = { entry in Notifier.remove([entry.id.uuidString]) }
+        session.onActivity = { event in
+            activity.append(event)
+            guard event.kind == .finished else { return }
+            LiveViewController.shared.turnFinished()
+            if event.source == "chat" { Notifier.turnFinished(answer: event.text, took: Date().timeIntervalSince(lastSend)) }
         }
         return session
     }()
@@ -144,43 +206,6 @@ enum AppModel {
                 navigation.windowRequest += 1
             }
         }
-    }
-}
-
-enum Notifier {
-    /// Notifications need a real app bundle, so they are skipped under `swift run`.
-    private static var available: Bool { Bundle.main.bundleIdentifier != nil }
-
-    static func requestAuthorization() {
-        guard available else { return }
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
-    }
-
-    @MainActor
-    static func jobFinished(title: String, state: TranscriptionJob.State, id: UUID) {
-        switch state {
-        case .finished: post(id: id, heading: "Transcription ready", body: title)
-        case .failed(let message): post(id: id, heading: "Transcription failed", body: "\(title): \(message)")
-        default: break
-        }
-    }
-
-    @MainActor
-    static func jobFinished(title: String, state: ConversationJob.State, id: UUID) {
-        switch state {
-        case .ready: post(id: id, heading: "Conversation ready", body: title)
-        case .failed(let message): post(id: id, heading: "Import failed", body: "\(title): \(message)")
-        default: break
-        }
-    }
-
-    static func post(id: UUID, heading: String, body: String) {
-        guard available, UserDefaults.standard.object(forKey: DefaultsKey.notify) as? Bool ?? true else { return }
-        let content = UNMutableNotificationContent()
-        content.title = heading
-        content.body = body
-        content.sound = .default
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id.uuidString, content: content, trigger: nil))
     }
 }
 

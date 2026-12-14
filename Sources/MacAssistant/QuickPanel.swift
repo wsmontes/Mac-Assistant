@@ -59,11 +59,13 @@ final class QuickPanelController {
 
     func hide() { panel?.orderOut(nil) }
 
-    func show() {
+    /// - Parameter focus: false shows the panel without taking the keyboard, for things that must be seen but
+    ///   must not interrupt what you are typing.
+    func show(focus: Bool = true) {
         let panel = self.panel ?? makePanel()
         self.panel = panel
         position(panel, height: panel.frame.height)
-        panel.makeKeyAndOrderFront(nil)
+        if focus { panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
         NotificationCenter.default.post(name: .quickPanelDidShow, object: nil)
     }
 
@@ -71,6 +73,7 @@ final class QuickPanelController {
         let panel = QuickPanel(contentRect: NSRect(x: 0, y: 0, width: width, height: 76),
                                styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
         panel.isFloatingPanel = true
+        panel.hidesOnDeactivate = false   // these panels matter most while another app is in front
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.backgroundColor = .clear
@@ -86,7 +89,7 @@ final class QuickPanelController {
             },
             resize: { [weak self] height in self?.resize(to: height) }
         )
-        .environment(AppModel.agent)
+        .environment(AppModel.agent).environment(AppModel.composer)
         panel.contentView = NSHostingView(rootView: root)
         return panel
     }
@@ -121,7 +124,7 @@ struct QuickPanelView: View {
     let openMain: () -> Void
     let resize: (CGFloat) -> Void
     @Environment(AgentSession.self) private var agent
-    @State private var draft = ""
+    @Environment(Composer.self) private var composer
     @State private var startIndex = 0
     @FocusState private var focused: Bool
 
@@ -132,17 +135,20 @@ struct QuickPanelView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            VStack(spacing: 6) {
+            AttachmentChips().padding(.horizontal, 18).padding(.top, composer.attachments.isEmpty ? 0 : 10)
             HStack(spacing: 12) {
                 Image(systemName: agent.isBusy ? "ellipsis" : "sparkles").font(.title3).foregroundStyle(.tint)
                     .symbolEffect(.variableColor.iterative, isActive: agent.isBusy).frame(width: 24)
-                TextField("Ask Mac Assistant…", text: $draft)
+                TextField("Ask Mac Assistant…", text: Bindable(composer).text)
                     .textFieldStyle(.plain).font(.title3).focused($focused)
                     .onSubmit(send)
                 if agent.isBusy {
                     Button { agent.cancel() } label: { Image(systemName: "stop.circle.fill").font(.title3) }.buttonStyle(.borderless).help("Stop")
                 }
             }
-            .padding(.horizontal, 18).frame(height: 62)
+            .padding(.horizontal, 18).frame(minHeight: 62)
+            }
 
             if answer != nil || !approvals.isEmpty || steps > 0 {
                 Divider()
@@ -171,7 +177,7 @@ struct QuickPanelView: View {
         .onExitCommand(perform: close)
         .onAppear { focus() }
         .onReceive(NotificationCenter.default.publisher(for: .quickPanelDidShow)) { _ in
-            if !agent.isBusy { startIndex = agent.entries.count; draft = "" }
+            if !agent.isBusy { startIndex = agent.entries.count }
             focus()
         }
     }
@@ -184,6 +190,8 @@ struct QuickPanelView: View {
                 ForEach(entry.options.filter { $0.kind == "allow_once" || $0.kind == "reject_once" }) { option in
                     Button(option.kind == "allow_once" ? "Allow" : "Deny") { agent.answer(entry, option: option) }
                         .buttonStyle(.bordered).tint(option.kind == "reject_once" ? .red : nil).controlSize(.small)
+                        .accessibilityLabel(option.kind == "allow_once" ? "Allow" : "Deny")
+                        .accessibilityHint(entry.text)
                 }
             }
         }
@@ -194,10 +202,9 @@ struct QuickPanelView: View {
     private func focus() { DispatchQueue.main.async { focused = true } }
 
     private func send() {
-        guard !draft.trimmingCharacters(in: .whitespaces).isEmpty, !agent.isBusy else { return }
+        guard composer.canSend, !agent.isBusy else { return }
         startIndex = agent.entries.count
-        agent.send(draft)
-        draft = ""
+        composer.send(to: agent)
     }
 
     private func markdown(_ text: String) -> AttributedString {

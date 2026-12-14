@@ -42,6 +42,7 @@ final class PresenceOrbController {
     private func make() -> NSPanel {
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 160, height: 56), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.level = .statusBar
+        panel.hidesOnDeactivate = false   // these panels matter most while another app is in front
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false

@@ -35,6 +35,16 @@ The assistant gets the app's own tools through an MCP server (`assistant-mcp`, b
 
 Links of the form `macassistant://open-window?extension=ID&window=ID` open a window, so other apps and scripts can use them too.
 
+## Following the assistant
+
+Pick how closely you follow in Settings: **Quiet** (only approvals and finished work), **Glance** (adds the menu bar status and a Watch button) or **Watch** (also a live view).
+
+- **Interactive notifications.** An approval arrives with Allow and Deny buttons and is grouped with the others. A high-risk action (delete, `sudo`, a destructive command) never offers Allow in the banner: it can only be approved inside the app, where the whole action is on screen. Risk is computed by code from the raw action. A model only writes the wording, and the raw action is always shown under the title.
+- **Wording by the model.** Notification text for approvals and finished work is written by a short model call. The notification appears at once with plain text and is replaced when the model answers, about three seconds later. If the call fails or is slow, the plain text stays. Turn it off in Settings.
+- **Live view.** When the assistant operates another app (a browser, Finder), a small floating window mirrors it, even from another Space, with the current step, Pin, Take over and Stop. It uses ScreenCaptureKit and needs Screen Recording.
+- **Activity.** A log of what the assistant did, with a "Catch me up" summary.
+- **Call it from anywhere.** ⌥Space, the menu bar, the Services menu (select text, right-click, Ask Mac Assistant; or send files), `macassistant://ask?q=...&send=1` for Shortcuts and scripts, voice, and the Stage.
+
 ## Run
 
 ```sh
