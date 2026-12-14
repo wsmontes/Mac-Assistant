@@ -21,8 +21,8 @@ struct PresenceOrb: View {
 
     private var label: String {
         switch voice.state {
-        case .hearing: "Listening"
-        case .transcribing: "Understanding"
+        case .hearing: ready ? "Listening" : ""
+        case .transcribing: ready ? "Understanding" : ""
         case .speaking: "Speaking"
         default: thinking ? "Thinking" : (ready ? "Ready" : "")
         }

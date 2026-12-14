@@ -120,7 +120,7 @@ final class VoiceController {
         let seconds = Double(samples.count) / sampleRate
         if !gate.isSpeaking {
             preRoll.append(samples)
-            if preRoll.count > 4 { preRoll.removeFirst() }
+            if preRoll.count > 8 { preRoll.removeFirst() }
         }
         switch gate.feed(level: level, seconds: seconds) {
         case .speechStarted:
@@ -148,6 +148,7 @@ final class VoiceController {
         let configured = config.string("voice.language")
         let inConversation = Date() < conversationUntil
         let matcher = WakeWordMatcher(phrases: config.strings("voice.wakePhrases"))
+        let hints = matcher.phrases.map { $0.capitalized }
         // Apple's engine has no language detection, so "auto" tries the user's own languages, the last one that worked first.
         var languages: [String?] = [configured == "auto" ? nil : configured]
         if configured == "auto" {
@@ -166,7 +167,7 @@ final class VoiceController {
             var failure: String?
             for language in languages {
                 do {
-                    let text = try await transcriber.transcribe(samples: samples, sampleRate: rate, language: language).trimmingCharacters(in: .whitespacesAndNewlines)
+                    let text = try await transcriber.transcribe(samples: samples, sampleRate: rate, language: language, hints: hints).trimmingCharacters(in: .whitespacesAndNewlines)
                     Self.debug("lang=\(language ?? "nil") heard=\"\(text)\" match=\(matcher.match(text))")
                     // Without a wake phrase to go on, keep the reading whose text really is in the language it was decoded as.
                     let spokenAs = language.flatMap { NLLanguage(rawValue: $0) }
@@ -303,7 +304,7 @@ final class VoiceController {
 
 /// Transcribes short utterances on this Mac only, so always-on listening never uploads audio.
 actor LocalTranscriber {
-    func transcribe(samples: [Float], sampleRate: Double, language: String?) async throws -> String {
+    func transcribe(samples: [Float], sampleRate: Double, language: String?, hints: [String] = []) async throws -> String {
         guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false),
               let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)) else { return "" }
         buffer.frameLength = AVAudioFrameCount(samples.count)
@@ -314,10 +315,26 @@ actor LocalTranscriber {
             let file = try AVAudioFile(forWriting: url, settings: format.settings)
             try file.write(from: buffer)
         }
+        if UserDefaults.standard.bool(forKey: "voiceDebug") { Self.keepForDebugging(url) }
         var settings = await MainActor.run { TranscriptionSettings.fromDefaults() }
         if settings.engine == .api { settings.engine = EngineID.apple.isAvailable ? .apple : .whisper }
         if let language { settings.language = language }
-        let segments = try await Engines.make(settings).transcribe(fileURL: url, language: settings.languageCode)
+        let segments: [Segment]
+        if settings.engine == .apple {
+            segments = try await AppleSpeechTranscriber().transcribe(fileURL: url, language: settings.languageCode, contextualStrings: hints)
+        } else {
+            segments = try await Engines.make(settings).transcribe(fileURL: url, language: settings.languageCode)
+        }
         return segments.map(\.text).joined(separator: " ")
+    }
+
+    /// With voice debugging on, keeps the last recordings so a misheard phrase can be replayed and studied.
+    private static func keepForDebugging(_ url: URL) {
+        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("MacAssistant/voice-debug")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
+        try? FileManager.default.copyItem(at: url, to: folder.appendingPathComponent("utterance-\(stamp).wav"))
+        let old = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).sorted { $0.lastPathComponent < $1.lastPathComponent }
+        for file in old.dropLast(30) { try? FileManager.default.removeItem(at: file) }
     }
 }

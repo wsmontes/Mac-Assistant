@@ -25,13 +25,15 @@ public struct AppleSpeechTranscriber: Sendable {
 
     /// - Parameter language: ISO code such as "pt" or "en". `nil` uses the system language,
     ///   because Apple's engine has no automatic language detection.
-    public func transcribe(fileURL: URL, language: String?) async throws -> [Segment] {
+    /// `contextualStrings` are words and phrases the recognizer should expect, such as a wake phrase. They make short,
+    /// unusual utterances ("Oi Mac") far more likely to be heard at all.
+    public func transcribe(fileURL: URL, language: String?, contextualStrings: [String] = []) async throws -> [Segment] {
         guard #available(macOS 26.0, *) else { throw AppleSpeechError.unavailable }
-        return try await run(fileURL: fileURL, language: language)
+        return try await run(fileURL: fileURL, language: language, contextualStrings: contextualStrings)
     }
 
     @available(macOS 26.0, *)
-    private func run(fileURL: URL, language: String?) async throws -> [Segment] {
+    private func run(fileURL: URL, language: String?, contextualStrings: [String]) async throws -> [Segment] {
         let requested = language.map { Locale(identifier: $0) } ?? Locale.current
         guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: requested) else {
             throw AppleSpeechError.unsupportedLocale(requested.identifier)
@@ -68,6 +70,11 @@ public struct AppleSpeechTranscriber: Sendable {
         }
 
         let analyzer = SpeechAnalyzer(modules: [transcriber])
+        if !contextualStrings.isEmpty {
+            let context = AnalysisContext()
+            context.contextualStrings[.general] = contextualStrings
+            try? await analyzer.setContext(context)
+        }
         do {
             if let lastSample = try await analyzer.analyzeSequence(from: audioFile) {
                 try await analyzer.finalizeAndFinish(through: lastSample)

@@ -18,8 +18,8 @@ final class SessionPanelController {
 
     /// Called several times a second with the companion's timer.
     func update() {
-        let visible = voice.isSessionOpen || [.hearing, .transcribing, .speaking].contains(voice.state)
-            || tasks.conductor.isBusy || !tasks.bubbles.isEmpty
+        // Passive listening for the wake phrase shows nothing: the panel appears when the assistant is actually attending to you.
+        let visible = voice.isSessionOpen || voice.state == .speaking || tasks.conductor.isBusy || !tasks.bubbles.isEmpty
         guard visible else { return hide() }
         let panel = self.panel ?? make()
         self.panel = panel
