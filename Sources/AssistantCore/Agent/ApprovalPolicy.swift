@@ -86,7 +86,7 @@ public struct ApprovalPolicy: Equatable, Sendable {
     /// Tools of this app that only read or notify. Routines may use these when nobody is watching.
     static let unattendedTools: Set<String> = [
         "whatsapp_inspect", "scan_folder", "transcribe_file", "extension_docs", "extension_list", "extension_validate",
-        "extension_history", "memory_recall", "routine_list", "config_get", "agent_list", "agent_inspect", "notify_user", "speak",
+        "extension_history", "memory_recall", "routine_list", "config_get", "agent_list", "agent_inspect", "notify_user", "speak", "present", "sync_status",
     ]
 
     /// What a scheduled routine may do while the user is away: read, search and use this app's read-only tools.
