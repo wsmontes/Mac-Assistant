@@ -39,6 +39,27 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
+# Bundle Whisper models so the app works offline from the first launch.
+# MODELS: space-separated WhisperKit variants. Use MODELS="" for a small app that downloads on demand.
+# MODELS_SOURCE: a folder in the Hugging Face layout (default: where WhisperKit downloads them).
+MODELS="${MODELS-base large-v3-v20240930_turbo}"
+MODELS_SOURCE="${MODELS_SOURCE:-$HOME/Documents/huggingface}"
+REPO_PATH="models/argmaxinc/whisperkit-coreml"
+for variant in $MODELS; do
+  src="$MODELS_SOURCE/$REPO_PATH/openai_whisper-$variant"
+  [ -d "$src" ] || { echo "Model not found: $src (open the app once with that model to download it)" >&2; exit 1; }
+  dst="$APP/Contents/Resources/Models/$REPO_PATH"
+  mkdir -p "$dst"
+  ditto "$src" "$dst/openai_whisper-$variant"
+  # Tokenizer matching the model family (large-v3-v2024..._turbo uses openai/whisper-large-v3).
+  case "$variant" in
+    large-v3*) tok="whisper-large-v3" ;;
+    *) tok="whisper-$variant" ;;
+  esac
+  mkdir -p "$APP/Contents/Resources/Models/models/openai"
+  ditto "$MODELS_SOURCE/models/openai/$tok" "$APP/Contents/Resources/Models/models/openai/$tok"
+done
+
 codesign --force --deep --sign - "$APP"
 
 hdiutil create -volname "$APP_NAME" -srcfolder "$APP" -ov -format UDZO "$DIST/$APP_NAME-$VERSION.dmg" >/dev/null

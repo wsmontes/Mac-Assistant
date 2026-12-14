@@ -72,7 +72,7 @@ struct ContentView: View {
                 }
                 if vm.engine == .whisper {
                     Picker("Model", selection: $vm.model) {
-                        ForEach(WhisperModel.allCases) { Text($0.displayName).tag($0) }
+                        ForEach(WhisperModel.allCases) { Text($0.menuName).tag($0) }
                     }
                 }
                 Picker("Language", selection: $vm.language) {

@@ -14,6 +14,11 @@ public enum WhisperModel: String, CaseIterable, Identifiable, Sendable {
         case .largeV3Turbo: "Large v3 Turbo (best quality)"
         }
     }
+
+    /// Display name with a marker for models that ship inside the app.
+    public var menuName: String {
+        ModelStore.isBundled(self) ? displayName + " ✓" : displayName
+    }
 }
 
 /// Wraps WhisperKit. Models are downloaded on first use and then run fully offline.
@@ -50,7 +55,18 @@ public actor Transcriber {
 
     private func loadPipeline(_ model: WhisperModel) async throws -> WhisperKit {
         if let pipeline, loadedModel == model { return pipeline }
-        let pipe = try await WhisperKit(WhisperKitConfig(model: model.rawValue))
+        let config: WhisperKitConfig
+        if let root = ModelStore.existingRoot(for: model) {
+            // Already on disk (bundled in the app or downloaded earlier): no network needed.
+            config = WhisperKitConfig(
+                modelFolder: ModelStore.modelFolder(for: model, in: root).path,
+                tokenizerFolder: root,
+                download: false
+            )
+        } else {
+            config = WhisperKitConfig(model: model.rawValue, downloadBase: ModelStore.downloadRoot)
+        }
+        let pipe = try await WhisperKit(config)
         pipeline = pipe
         loadedModel = model
         return pipe
