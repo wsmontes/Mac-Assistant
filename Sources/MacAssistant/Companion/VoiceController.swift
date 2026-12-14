@@ -273,6 +273,12 @@ final class VoiceController {
     /// Says something about a task. It waits while the user is talking, and a long queue drops its oldest lines.
     func announce(_ text: String) {
         Self.debug("announce \"\(text)\"")
+        // Muted: the words still appear as a subtitle, but nothing is read aloud.
+        guard config.bool("voice.speakReplies") else {
+            showCaption(text, assistant: true, seconds: 8)
+            if isSessionOpen, !sessionClosed { extendConversation() }
+            return
+        }
         guard isListening else { return }
         spokenQueue.append(text)
         if spokenQueue.count > 6 { spokenQueue.removeFirst() }

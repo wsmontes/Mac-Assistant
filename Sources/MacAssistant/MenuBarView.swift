@@ -12,6 +12,7 @@ struct MenuBarView: View {
     @Environment(Navigation.self) private var navigation
     @Environment(\.openWindow) private var openWindow
     @State private var isTargeted = false
+    @State private var speakReplies = AppModel.companion.config.bool("voice.speakReplies")
     @FocusState private var focused: Bool
 
     private var apps: [ExtensionInfo] { extensions.extensions.filter(\.isValid) }
@@ -101,8 +102,23 @@ struct MenuBarView: View {
                 }
             }
             Spacer()
+            Button {
+                speakReplies.toggle()
+                try? AppModel.companion.config.set("voice.speakReplies", .bool(speakReplies))
+                if !speakReplies { AppModel.companion.voice.silence() }
+            } label: {
+                Image(systemName: speakReplies ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                    .font(.system(size: 14))
+                    .foregroundStyle(speakReplies ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                    .frame(width: 30, height: 30)
+                    .background(.quaternary.opacity(0.5), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .help(speakReplies ? "Spoken replies are on. Click to mute." : "Spoken replies are off. Click to turn on.")
+            .accessibilityLabel(speakReplies ? "Turn off spoken replies" : "Turn on spoken replies")
         }
         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
+        .onAppear { speakReplies = AppModel.companion.config.bool("voice.speakReplies") }
     }
 
     private var status: String {
