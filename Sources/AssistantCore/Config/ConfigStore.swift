@@ -32,6 +32,8 @@ public final class ConfigStore: @unchecked Sendable {
         ConfigKey(path: "initiative.routinesEnabled", kind: .bool, defaultValue: true, summary: "Run scheduled routines."),
         ConfigKey(path: "initiative.quietHours", kind: .string, defaultValue: "", summary: "Hours when routines wait and nothing is spoken, like 22:00-07:00. Empty means never."),
         ConfigKey(path: "initiative.dailyRunBudget", kind: .int, defaultValue: 24, summary: "Most routine runs per day. Each run is a model call, so this caps the cost of acting on its own."),
+        ConfigKey(path: "sync.remote", kind: .string, defaultValue: "", summary: "Private GitHub repository (owner/name) that stores settings, memory, routines and extensions. Created if missing."),
+        ConfigKey(path: "sync.auto", kind: .bool, defaultValue: false, summary: "Sync with GitHub every 15 minutes while the app runs."),
         ConfigKey(path: "memory.enabled", kind: .bool, defaultValue: true, summary: "Give the assistant its saved memories at the start of each conversation."),
         ConfigKey(path: "memory.digestCharacters", kind: .int, defaultValue: 1500, summary: "Upper bound on memory text added to each conversation (controls token cost)."),
     ]
@@ -68,10 +70,19 @@ public final class ConfigStore: @unchecked Sendable {
 
     // MARK: Writing
 
+    public enum Writer: Sendable { case user, assistant }
+
+    /// Settings the assistant may read but never change. They switch on the microphone, set what programs the app
+    /// can run and how much it may spend on its own, so only the user decides them (in Settings or in the file).
+    public static let assistantProtected: Set<String> = ["agents", "voice", "initiative"]
+
     /// Sets a value. Pass `.null` to go back to the default.
-    public func set(_ path: String, _ value: JSONValue) throws {
+    public func set(_ path: String, _ value: JSONValue, as writer: Writer = .user) throws {
         let parts = path.split(separator: ".").map(String.init)
         guard !parts.isEmpty, parts.allSatisfy({ !$0.isEmpty }) else { throw ConfigError.invalid("Empty key.") }
+        if writer == .assistant, Self.assistantProtected.contains(parts[0]) {
+            throw ConfigError.invalid("\(path) can only be changed by the user. Ask them to change it in Mac Assistant's Settings.")
+        }
         try validate(path, parts, value)
         lock.lock(); defer { lock.unlock() }
         var root = JSONValue.object(load())

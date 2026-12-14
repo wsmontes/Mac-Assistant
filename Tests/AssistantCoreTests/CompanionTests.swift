@@ -116,3 +116,44 @@ final class CompanionTests: XCTestCase {
         XCTAssertEqual(out, "hello; touch /tmp/should-not-exist $(id)")
     }
 }
+
+final class StateSyncTests: XCTestCase {
+    func testTwoMachinesShareStateThroughARemote() throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent("sync-\(UUID().uuidString)")
+        let remote = base.appendingPathComponent("remote.git")
+        try fm.createDirectory(at: base, withIntermediateDirectories: true)
+        try StateSync.run("git", ["init", "--bare", "-b", "main", remote.path], in: base)
+
+        func machine(_ name: String) throws -> StateSync {
+            let support = base.appendingPathComponent(name)
+            try fm.createDirectory(at: support, withIntermediateDirectories: true)
+            let sync = StateSync(support: support)
+            try sync.setup(remote: remote.path)
+            return sync
+        }
+        // A bare local path has no "://", so setup treats it as owner/name; clone directly instead.
+        func clone(_ name: String) throws -> StateSync {
+            let support = base.appendingPathComponent(name)
+            try fm.createDirectory(at: support, withIntermediateDirectories: true)
+            let sync = StateSync(support: support)
+            try StateSync.run("git", ["clone", remote.path, sync.copy.path], in: support)
+            return sync
+        }
+        _ = machine
+        let a = try clone("a"), b = try clone("b")
+        try Data("{\"voice\":{\"enabled\":true}}".utf8).write(to: a.support.appendingPathComponent("Config.json"))
+        let ext = a.support.appendingPathComponent("Extensions/notes")
+        try fm.createDirectory(at: ext.appendingPathComponent(".git"), withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: ext.appendingPathComponent("manifest.json"))
+        try Data("secret history".utf8).write(to: ext.appendingPathComponent(".git/HEAD"))
+
+        _ = try a.sync()
+        let report = try b.sync()
+        XCTAssertTrue(report.changed.contains("Config.json"))
+        XCTAssertEqual(try String(contentsOf: b.support.appendingPathComponent("Config.json")), "{\"voice\":{\"enabled\":true}}")
+        XCTAssertTrue(fm.fileExists(atPath: b.support.appendingPathComponent("Extensions/notes/manifest.json").path))
+        XCTAssertFalse(fm.fileExists(atPath: b.copy.appendingPathComponent("extensions/notes/.git").path), "extension git history is not copied")
+        XCTAssertEqual(try b.sync().changed, [], "second sync has nothing to apply")
+    }
+}

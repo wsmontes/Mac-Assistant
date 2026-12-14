@@ -12,6 +12,7 @@ final class Companion {
     private var pending: [Routine] = []
     private var currentRoutine: Routine?
     private var timer: Timer?
+    private var lastSync = Date()
     private var runsToday = 0
     private var runsDay = Calendar.current.startOfDay(for: Date())
 
@@ -31,6 +32,11 @@ final class Companion {
 
     private func tick() {
         voice.syncWithConfig()
+        let remote = config.string("sync.remote")
+        if config.bool("sync.auto"), !remote.isEmpty, Date().timeIntervalSince(lastSync) > 900 {
+            lastSync = Date()
+            Task.detached { let sync = StateSync(); try? sync.setup(remote: remote); _ = try? sync.sync() }
+        }
         let now = Date()
         if !Calendar.current.isDate(now, inSameDayAs: runsDay) { runsDay = Calendar.current.startOfDay(for: now); runsToday = 0 }
         guard config.bool("initiative.routinesEnabled"),
@@ -41,10 +47,12 @@ final class Companion {
         guard runsToday < config.int("initiative.dailyRunBudget") else { return }
         runsToday += 1
         currentRoutine = next
+        agent.isUnattended = true
         agent.send("[routine] \(next.title): \(next.prompt)")
     }
 
     private func turnFinished(_ answer: String) {
+        agent.isUnattended = false
         if let routine = currentRoutine {
             currentRoutine = nil
             let text = answer.trimmingCharacters(in: CharacterSet(charactersIn: ". \n")).lowercased()

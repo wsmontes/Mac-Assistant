@@ -78,6 +78,8 @@ public final class AgentSession {
     public var policy: ApprovalPolicy { didSet { if policy != oldValue { needsRestart = true } } }
     /// Called when the agent waits on the user, so the app can bring itself forward.
     public var onNeedsAttention: (() -> Void)?
+    /// True while a scheduled routine runs with nobody watching. Only reading is allowed then, whatever the mode.
+    public var isUnattended = false
     /// Called when a prompt has been answered, with the assistant's closing text for that turn.
     public var onTurnFinished: ((String) -> Void)?
 
@@ -331,6 +333,15 @@ public final class AgentSession {
             resolve(option.map { ["outcome": ["outcome": "selected", "optionId": .string($0.id)]] } ?? ["outcome": ["outcome": "cancelled"]])
         }
 
+        if isUnattended {
+            if ApprovalPolicy.allowedUnattended(call) {
+                reply(pick(["allow_once", "allow_always"]))
+            } else {
+                entries.append(AgentEntry(.notice, text: "Blocked while you were away: \(call.title). Routines can read and notify, nothing more."))
+                reply(pick(["reject_once", "reject_always"]))
+            }
+            return
+        }
         switch policy.decide(call) {
         case .allow:
             reply(pick(["allow_once", "allow_always"]))

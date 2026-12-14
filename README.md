@@ -55,3 +55,10 @@ Requires macOS 14 or later on Apple Silicon (Apple's transcription engine needs 
 ## License
 
 MIT
+
+## Safety rules the assistant cannot change
+
+- It cannot edit `voice.*`, `initiative.*` or `agents.*` in `Config.json`. Those switch on the microphone, set how much it may spend on its own and define which programs it can run, so only you change them, in Settings or in the file.
+- In Guided mode, handing a task to another agent (`agent_ask`) always asks first, because that agent follows its own rules.
+- Scheduled routines run while you are away, so they may only read, search and notify. Anything that changes something is refused, in every mode.
+

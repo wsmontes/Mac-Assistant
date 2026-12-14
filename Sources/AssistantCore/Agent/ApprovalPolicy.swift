@@ -83,7 +83,27 @@ public struct ApprovalPolicy: Equatable, Sendable {
         }
     }
 
+    /// Tools of this app that only read or notify. Routines may use these when nobody is watching.
+    static let unattendedTools: Set<String> = [
+        "whatsapp_inspect", "scan_folder", "transcribe_file", "extension_docs", "extension_list", "extension_validate",
+        "extension_history", "memory_recall", "routine_list", "config_get", "agent_list", "agent_inspect", "notify_user", "speak",
+    ]
+
+    /// What a scheduled routine may do while the user is away: read, search and use this app's read-only tools.
+    /// Anything that changes something is refused rather than waiting for a person who is not there.
+    public static func allowedUnattended(_ call: ToolCallInfo) -> Bool {
+        if readOnlyKinds.contains(call.kind) { return true }
+        guard call.kind == "execute", let command = command(of: call)?.trimmingCharacters(in: .whitespacesAndNewlines) else { return false }
+        guard command.rangeOfCharacter(from: CharacterSet(charactersIn: ";|&`$<>\n")) == nil else { return false }
+        guard let first = command.split(whereSeparator: \.isWhitespace).first else { return false }
+        let prefix = "mcp__mac_assistant_"
+        return first.hasPrefix(prefix) && unattendedTools.contains(String(first.dropFirst(prefix.count)))
+    }
+
     private func decideGuided(_ call: ToolCallInfo, readOnly: Bool) -> PolicyDecision {
+        if call.title.contains("agent_ask") || (Self.command(of: call)?.contains("agent_ask") ?? false) {
+            return .ask(reason: "This hands the task to another agent, which follows its own rules instead of yours.")
+        }
         if rules.neverDelete {
             if call.kind == "delete" { return .deny(reason: "Rule: never delete. Move it to the Trash is also not allowed; ask the user instead.") }
             if call.kind == "execute", let command = Self.command(of: call), Self.isDestructive(command) {

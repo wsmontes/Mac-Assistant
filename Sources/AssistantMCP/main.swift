@@ -121,8 +121,11 @@ let companionTools: [JSONValue] = [
      "inputSchema": schema(["text": prop("string", "What to say, in the user's language.")], required: ["text"]), "annotations": rw],
     ["name": "config_get", "description": "Read Mac Assistant's settings. With no key, returns every known setting with its value, default and meaning, plus the raw Config.json and its path.",
      "inputSchema": schema(["key": prop("string", "Dotted key such as voice.enabled.")], required: []), "annotations": ro],
-    ["name": "config_set", "description": "Change a setting. Known keys are type-checked. custom.<name> holds your own settings. agents.<id> defines another agent as an object with executable, arguments (must include {prompt}), name, configFiles, timeoutSeconds, enabled. Value null restores the default. Changes apply within seconds.",
+    ["name": "config_set", "description": "Voice, initiative and agent settings can only be changed by the user. Change a setting. Known keys are type-checked. custom.<name> holds your own settings. agents.<id> defines another agent as an object with executable, arguments (must include {prompt}), name, configFiles, timeoutSeconds, enabled. Value null restores the default. Changes apply within seconds.",
      "inputSchema": schema(["key": prop("string", "Dotted key."), "value": ["description": "New value (any JSON)."]], required: ["key", "value"]), "annotations": rw],
+    ["name": "sync_status", "description": "Show whether GitHub sync is set up and when it last ran.", "inputSchema": schema([:], required: []), "annotations": ro],
+    ["name": "sync_now", "description": "Save settings, memory, routines and extensions to the private GitHub state repository and bring in changes from other machines. The first call needs repo (owner/name); it is created as a private repository if missing. API keys are never synced.",
+     "inputSchema": schema(["repo": prop("string", "owner/name. Saved to sync.remote.")], required: []), "annotations": rw],
     ["name": "agent_list", "description": "List other agents this Mac can run (Codex, Claude Code, OMP and any you add with config_set agents.<id>), and whether each is installed.",
      "inputSchema": schema([:], required: []), "annotations": ro],
     ["name": "agent_inspect", "description": "Read another agent's setup files (for Codex: config.toml, AGENTS.md; for Claude Code: CLAUDE.md, settings.json) so you understand its rules, models and permissions. Optionally look in a project folder too.",
@@ -397,8 +400,22 @@ func runTool(_ name: String, _ args: JSONValue, progressToken: JSONValue?) async
 
     case "config_set":
         guard let key = args["key"]?.string else { throw ToolFailure(message: "Missing key.") }
-        do { try config.set(key, args["value"] ?? .null) } catch { throw ToolFailure(message: error.localizedDescription) }
+        do { try config.set(key, args["value"] ?? .null, as: .assistant) } catch { throw ToolFailure(message: error.localizedDescription) }
         return ["saved": true, "key": .string(key), "value": config.get(key) ?? .null]
+
+    case "sync_status":
+        return ["status": .string(StateSync().status()), "remote": .string(config.string("sync.remote")), "auto": .bool(config.bool("sync.auto"))]
+
+    case "sync_now":
+        if let repo = args["repo"]?.string, !repo.isEmpty { try config.set("sync.remote", .string(repo)) }
+        let remote = config.string("sync.remote")
+        guard !remote.isEmpty else { throw ToolFailure(message: "Pass repo as owner/name the first time.") }
+        let sync = StateSync()
+        do {
+            try sync.setup(remote: remote)
+            let report = try sync.sync()
+            return ["message": .string(report.message), "updatedHere": .array(report.changed.map { .string($0) })]
+        } catch { throw ToolFailure(message: error.localizedDescription) }
 
     case "agent_list":
         return .array(ExternalAgents.profiles(config: config).map {
