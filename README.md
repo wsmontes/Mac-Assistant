@@ -2,6 +2,14 @@
 
 Offline transcription for macOS. Drop in any audio or video file and get a transcript (`.txt`) or subtitles (`.srt`, `.vtt`). Native SwiftUI app built on [WhisperKit](https://github.com/argmaxinc/WhisperKit), which runs Whisper on the Apple Neural Engine and GPU.
 
+## Using it
+
+Whisper Mac lives in the menu bar. Click the waveform icon, drop audio or video onto the popover (or use Choose File…), and a notification appears when the transcript is ready. Open the main window to read, copy or export `.txt`, `.srt` and `.vtt`. Files sent with Finder's "Open With" go straight to the queue. Settings (⌘,) cover launch at login, Dock visibility, engine, model and language.
+
+## Adding another engine (AI)
+
+Conform to `TranscriptionEngine` in `Sources/WhisperMacCore/TranscriptionEngine.swift`, then add a case to `EngineID` and `Engines.make`. The queue, UI and exports need no changes.
+
 ## Engines
 
 - **Apple (built-in)**: the macOS 26 on-device `SpeechAnalyzer`. No model to download manually, and the system manages the language assets. It has no automatic language detection, so "Auto-detect" uses the system language.
@@ -15,7 +23,9 @@ Offline transcription for macOS. Drop in any audio or video file and get a trans
 ## Run
 
 ```sh
-swift run WhisperMac
+swift run WhisperMac            # development
+./scripts/package.sh            # builds dist/WhisperMac.app and a .dmg, with models bundled
+MODELS="" ./scripts/package.sh  # small build that downloads models on demand
 ```
 
 The first transcription with each model downloads it. After that, everything runs offline.

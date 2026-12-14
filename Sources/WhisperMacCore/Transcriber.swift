@@ -15,6 +15,15 @@ public enum WhisperModel: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    public var shortName: String {
+        switch self {
+        case .tiny: "Tiny"
+        case .base: "Base"
+        case .small: "Small"
+        case .largeV3Turbo: "Large v3 Turbo"
+        }
+    }
+
     /// Display name with a marker for models that ship inside the app.
     public var menuName: String {
         ModelStore.isBundled(self) ? displayName + " ✓" : displayName
