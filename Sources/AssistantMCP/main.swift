@@ -95,6 +95,42 @@ let extensionTools: [JSONValue] = [
      "annotations": ["readOnlyHint": false, "destructiveHint": false]],
 ]
 
+let memory = MemoryStore()
+let routines = RoutineStore()
+let config = ConfigStore()
+let ro: JSONValue = ["readOnlyHint": true, "destructiveHint": false]
+let rw: JSONValue = ["readOnlyHint": false, "destructiveHint": false]
+let weekdaysProp: JSONValue = ["type": "array", "items": ["type": "integer"], "description": "daily only: 1 = Sunday … 7 = Saturday. Default: every day."]
+let companionTools: [JSONValue] = [
+    ["name": "memory_remember", "description": "Save a durable fact or preference about the user. Do not save secrets.",
+     "inputSchema": schema(["text": prop("string", "The fact, as a short sentence."), "tags": ["type": "array", "items": ["type": "string"]]], required: ["text"]), "annotations": rw],
+    ["name": "memory_recall", "description": "Search saved memories. An empty query returns the newest.",
+     "inputSchema": schema(["query": prop("string", "Words to look for."), "limit": prop("integer", "Default 10.")], required: []), "annotations": ro],
+    ["name": "memory_forget", "description": "Delete one saved memory by id (from memory_recall).",
+     "inputSchema": schema(["id": prop("string", "Memory id.")], required: ["id"]), "annotations": rw],
+    ["name": "routine_create", "description": "Schedule something to do on your own. At the time, the app sends the prompt to you. kind once needs at (ISO 8601 with time zone); every needs minutes; daily needs time (HH:mm, local).",
+     "inputSchema": schema(["title": prop("string", "Short name."), "prompt": prop("string", "What to do when it runs, written as an instruction to yourself."),
+                            "kind": ["type": "string", "enum": ["once", "every", "daily"]], "at": prop("string", "once: ISO 8601 date and time."),
+                            "minutes": prop("integer", "every: minutes between runs (at least 5)."), "time": prop("string", "daily: HH:mm local time."), "weekdays": weekdaysProp],
+                           required: ["title", "prompt", "kind"]), "annotations": rw],
+    ["name": "routine_list", "description": "List scheduled routines.", "inputSchema": schema([:], required: []), "annotations": ro],
+    ["name": "routine_cancel", "description": "Delete a routine by id.", "inputSchema": schema(["id": prop("string", "Routine id.")], required: ["id"]), "annotations": rw],
+    ["name": "notify_user", "description": "Show a macOS notification.",
+     "inputSchema": schema(["title": prop("string", "Heading."), "body": prop("string", "Text.")], required: ["body"]), "annotations": rw],
+    ["name": "speak", "description": "Say something aloud on the Mac.",
+     "inputSchema": schema(["text": prop("string", "What to say, in the user's language.")], required: ["text"]), "annotations": rw],
+    ["name": "config_get", "description": "Read Mac Assistant's settings. With no key, returns every known setting with its value, default and meaning, plus the raw Config.json and its path.",
+     "inputSchema": schema(["key": prop("string", "Dotted key such as voice.enabled.")], required: []), "annotations": ro],
+    ["name": "config_set", "description": "Change a setting. Known keys are type-checked. custom.<name> holds your own settings. agents.<id> defines another agent as an object with executable, arguments (must include {prompt}), name, configFiles, timeoutSeconds, enabled. Value null restores the default. Changes apply within seconds.",
+     "inputSchema": schema(["key": prop("string", "Dotted key."), "value": ["description": "New value (any JSON)."]], required: ["key", "value"]), "annotations": rw],
+    ["name": "agent_list", "description": "List other agents this Mac can run (Codex, Claude Code, OMP and any you add with config_set agents.<id>), and whether each is installed.",
+     "inputSchema": schema([:], required: []), "annotations": ro],
+    ["name": "agent_inspect", "description": "Read another agent's setup files (for Codex: config.toml, AGENTS.md; for Claude Code: CLAUDE.md, settings.json) so you understand its rules, models and permissions. Optionally look in a project folder too.",
+     "inputSchema": schema(["agent": prop("string", "Agent id."), "directory": prop("string", "Project folder to also check for AGENTS.md or CLAUDE.md.")], required: ["agent"]), "annotations": ro],
+    ["name": "agent_ask", "description": "Hand a task to another agent (for example codex or claude) in a project folder and get its answer. It runs non-interactively with that agent's own permissions, so give it a precise, self-contained task and check what it returns.",
+     "inputSchema": schema(["agent": prop("string", "Agent id from agent_list."), "prompt": prop("string", "The task."), "directory": prop("string", "Working folder.")], required: ["agent", "prompt"]), "annotations": rw],
+]
+
 // MARK: Helpers
 
 struct ToolFailure: Error { var message: String }
@@ -299,6 +335,90 @@ func runTool(_ name: String, _ args: JSONValue, progressToken: JSONValue?) async
         try extensions.revert(id: args["id"]?.string ?? "", to: args["version"]?.string ?? "")
         return ["reverted": true]
 
+    case "memory_remember":
+        guard let text = args["text"]?.string, !text.isEmpty else { throw ToolFailure(message: "Missing text.") }
+        let note = try memory.remember(text, tags: args["tags"]?.array?.compactMap(\.string) ?? [])
+        return ["saved": true, "id": .string(note.id)]
+
+    case "memory_recall":
+        return .array(memory.search(args["query"]?.string ?? "", limit: args["limit"]?.int ?? 10).map {
+            ["id": .string($0.id), "text": .string($0.text), "tags": .array($0.tags.map { .string($0) }), "saved": .string(iso($0.created))]
+        })
+
+    case "memory_forget":
+        return ["forgotten": .bool(try memory.forget(id: args["id"]?.string ?? ""))]
+
+    case "routine_create":
+        guard let title = args["title"]?.string, let prompt = args["prompt"]?.string else { throw ToolFailure(message: "Missing title or prompt.") }
+        let schedule: Schedule
+        switch args["kind"]?.string {
+        case "once":
+            guard let text = args["at"]?.string, let at = ISO8601DateFormatter().date(from: text) else { throw ToolFailure(message: "once needs at, like 2025-01-31T09:00:00-03:00.") }
+            schedule = .once(at: at)
+        case "every":
+            guard let minutes = args["minutes"]?.int, minutes >= 5 else { throw ToolFailure(message: "every needs minutes of at least 5.") }
+            schedule = .every(minutes: minutes)
+        case "daily":
+            let parts = (args["time"]?.string ?? "").split(separator: ":").compactMap { Int($0) }
+            guard parts.count == 2 else { throw ToolFailure(message: "daily needs time as HH:mm.") }
+            schedule = .daily(hour: parts[0], minute: parts[1], weekdays: args["weekdays"]?.array?.compactMap(\.int))
+        default: throw ToolFailure(message: "kind must be once, every or daily.")
+        }
+        let routine = try routines.add(title: title, prompt: prompt, schedule: schedule)
+        return ["id": .string(routine.id), "runs": .string(schedule.summary),
+                "next": schedule.next(after: Date()).map { .string(iso($0)) } ?? .null]
+
+    case "routine_list":
+        return .array(routines.all().map {
+            ["id": .string($0.id), "title": .string($0.title), "prompt": .string($0.prompt), "schedule": .string($0.schedule.summary), "enabled": .bool($0.enabled),
+             "lastRun": $0.lastRun.map { .string(iso($0)) } ?? .null]
+        })
+
+    case "routine_cancel":
+        return ["cancelled": .bool(try routines.remove(id: args["id"]?.string ?? ""))]
+
+    case "notify_user", "speak":
+        var components = URLComponents()
+        components.scheme = "macassistant"
+        components.host = name == "speak" ? "speak" : "notify"
+        components.queryItems = name == "speak"
+            ? [URLQueryItem(name: "text", value: args["text"]?.string ?? "")]
+            : [URLQueryItem(name: "title", value: args["title"]?.string ?? "Mac Assistant"), URLQueryItem(name: "body", value: args["body"]?.string ?? "")]
+        let open = Process()
+        open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        open.arguments = ["-g", components.string ?? ""]
+        try open.run(); open.waitUntilExit()
+        guard open.terminationStatus == 0 else { throw ToolFailure(message: "Mac Assistant could not be reached.") }
+        return ["sent": true]
+
+    case "config_get":
+        if let key = args["key"]?.string, !key.isEmpty { return ["key": .string(key), "value": config.get(key) ?? .null] }
+        return ["file": .string(config.file.path), "settings": config.describe(), "raw": .object(config.document())]
+
+    case "config_set":
+        guard let key = args["key"]?.string else { throw ToolFailure(message: "Missing key.") }
+        do { try config.set(key, args["value"] ?? .null) } catch { throw ToolFailure(message: error.localizedDescription) }
+        return ["saved": true, "key": .string(key), "value": config.get(key) ?? .null]
+
+    case "agent_list":
+        return .array(ExternalAgents.profiles(config: config).map {
+            ["id": .string($0.id), "name": .string($0.name), "installed": .bool(ExternalAgents.locate($0.executable) != nil), "enabled": .bool($0.enabled),
+             "command": .string(([$0.executable] + $0.arguments).joined(separator: " "))]
+        })
+
+    case "agent_inspect", "agent_ask":
+        guard let profile = ExternalAgents.profiles(config: config).first(where: { $0.id == args["agent"]?.string }) else {
+            throw ToolFailure(message: "Unknown agent. Use agent_list.")
+        }
+        let directory = (args["directory"]?.string).map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }
+        if name == "agent_inspect" {
+            return ["agent": .string(profile.id), "installed": .bool(ExternalAgents.locate(profile.executable) != nil),
+                    "files": .object(ExternalAgents.inspect(profile, directory: directory).mapValues { .string($0) })]
+        }
+        guard let prompt = args["prompt"]?.string, !prompt.isEmpty else { throw ToolFailure(message: "Missing prompt.") }
+        do { return ["agent": .string(profile.id), "answer": .string(try await ExternalAgents.ask(profile, prompt: prompt, directory: directory))] }
+        catch { throw ToolFailure(message: error.localizedDescription) }
+
     default:
         throw ToolFailure(message: "Unknown tool: \(name)")
     }
@@ -323,7 +443,7 @@ while let line = readLine(strippingNewline: true) {
     case "ping":
         reply([:])
     case "tools/list":
-        reply(["tools": .array(tools + extensionTools)])
+        reply(["tools": .array(tools + extensionTools + companionTools)])
     case "tools/call":
         let name = params["name"]?.string ?? ""
         do {

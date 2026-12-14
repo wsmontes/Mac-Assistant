@@ -42,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Notifier.requestAuthorization()
         Task { @MainActor in
             _ = AppModel.extensions
+            AppModel.companion.start()
             QuickPanelController.shared.isEnabled = UserDefaults.standard.object(forKey: DefaultsKey.quickPanel) as? Bool ?? true
         }
     }

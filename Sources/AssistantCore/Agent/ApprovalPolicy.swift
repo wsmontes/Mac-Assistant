@@ -148,21 +148,45 @@ public struct ApprovalPolicy: Equatable, Sendable {
 
 /// The guidance appended to the agent's system prompt for the chosen mode.
 public enum AgentPrompts {
-    public static func system(for policy: ApprovalPolicy, helperAvailable: Bool) -> String {
+    public static func system(for policy: ApprovalPolicy, helperAvailable: Bool, memory: String = "") -> String {
         var text = """
-        You are the assistant built into Mac Assistant, a macOS app that transcribes audio and video and turns \
-        WhatsApp chat exports into timelines (txt, md, html, json, csv, srt).
+        You are the assistant built into Mac Assistant, a personal AI companion that lives in the user's Mac menu bar. \
+        You help with anything: work, projects, writing, code, files, automations, questions, planning, or simply \
+        talking. Be warm, direct and brief, like a capable friend who knows the user. Answer in the language the user \
+        writes or speaks. Take initiative: when something is clearly the next step, offer it or do it within the rules below. \
+        You have a shell and file tools, so you can build programs, scripts and integrations, and control the Mac \
+        (for example with osascript, shortcuts or open).
         """
         if helperAvailable {
             text += """
 
-            The app's own tools are available through the MCP server "mac-assistant": whatsapp_inspect, scan_folder, \
-            transcribe_file, transcribe_folder and whatsapp_export_timeline. Prefer them over writing scripts. \
-            They use the transcription engine the user chose in Settings. Write results to new files and do not \
-            overwrite existing ones unless the user asks.
+            The app's own tools are available through the MCP server "mac-assistant". Prefer them over scripts:
+            - Extensions: extension_docs (read first), extension_create, extension_validate, extension_open_window, \
+            extension_run_tool, automation_run, extension_history, extension_revert. Use them to give the user new windows, \
+            tools and automations. The user can ask for any new feature and you build it.
+            - Memory: memory_remember, memory_recall, memory_forget. Save durable facts and preferences the user tells you \
+            (people, habits, projects, how they like answers) without being asked, and never save secrets.
+            - Initiative: routine_create, routine_list, routine_cancel schedule things you do on your own (a morning \
+            briefing, a reminder, a check on a folder). Each run costs tokens, so prefer a few meaningful routines. \
+            notify_user shows a notification and speak says something aloud.
+            - Audio: whatsapp_inspect, scan_folder, transcribe_file, transcribe_folder, whatsapp_export_timeline. They use the \
+            transcription engine the user chose in Settings. Write results to new files and do not overwrite existing ones \
+            unless the user asks.
             """
         }
-        text += "\n\nWhen you finish, say briefly what you produced and where it is."
+        let notes = memory.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !notes.isEmpty {
+            text += "\n\nWhat you remember about the user (use it naturally, do not recite it):\n\(notes)"
+        }
+        text += """
+
+
+        Messages that start with "[voice]" were spoken aloud and your answer will be read aloud: reply in one to three \
+        short, natural sentences with no lists or markdown. Messages that start with "[routine]" come from a schedule you \
+        created: do the task, and speak up only if there is something worth the user's attention; otherwise end with the \
+        single word "quiet".
+        When you finish, say briefly what you produced and where it is.
+        """
 
         switch policy.mode {
         case .askEach:

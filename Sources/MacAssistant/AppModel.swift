@@ -88,9 +88,15 @@ enum AppModel {
         return host
     }()
 
+    static let companion: Companion = {
+        let companion = Companion(agent: agent)
+        return companion
+    }()
+
     /// Handles `macassistant://` links, which is how the tool server and other apps ask this app to do things.
     static func handle(_ url: URL) {
         guard url.scheme == "macassistant" else { return }
+        if companion.handle(url) { return }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
         switch url.host {

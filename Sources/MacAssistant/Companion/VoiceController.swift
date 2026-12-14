@@ -1,0 +1,197 @@
+import AVFoundation
+import AppKit
+import AssistantCore
+
+/// Always-on listening that costs nothing until the wake phrase is heard:
+/// microphone level → speech gate → on-device transcription → wake phrase → assistant.
+@MainActor @Observable
+final class VoiceController {
+    enum State: Equatable { case off, needsPermission, listening, hearing, transcribing, speaking }
+
+    private(set) var state: State = .off
+    private(set) var lastHeard = ""
+    /// Until this moment, speech is treated as addressed to the assistant without the wake phrase.
+    private(set) var conversationUntil = Date.distantPast
+
+    private let engine = AVAudioEngine()
+    private let speaker = Speaker()
+    private let config: ConfigStore
+    private let agent: AgentSession
+    private let transcriber = LocalTranscriber()
+    private var gate = SpeechGate()
+    private var captured: [Float] = []
+    private var preRoll: [[Float]] = []
+    private var sampleRate = 16_000.0
+    private var lastTurnWasVoice = false
+
+    init(agent: AgentSession, config: ConfigStore) {
+        self.agent = agent
+        self.config = config
+        speaker.onFinished = { [weak self] in
+            guard let self else { return }
+            self.extendConversation()
+            if self.state == .speaking { self.state = .listening }
+        }
+    }
+
+    var isListening: Bool { state != .off && state != .needsPermission }
+
+    func start() {
+        guard state == .off || state == .needsPermission else { return }
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: begin()
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .audio) { granted in
+                Task { @MainActor in granted ? self.begin() : (self.state = .needsPermission) }
+            }
+        default: state = .needsPermission
+        }
+    }
+
+    func stop() {
+        guard isListening || state == .needsPermission else { return }
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        speaker.stop()
+        captured = []
+        state = .off
+    }
+
+    private func begin() {
+        let input = engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0 else { state = .needsPermission; return }
+        sampleRate = format.sampleRate
+        applySensitivity()
+        input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
+            guard let channel = buffer.floatChannelData?[0] else { return }
+            let samples = Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
+            let rms = (samples.reduce(0) { $0 + $1 * $1 } / Float(max(samples.count, 1))).squareRoot()
+            Task { @MainActor in self?.consume(samples, level: rms) }
+        }
+        do {
+            try engine.start()
+            state = .listening
+        } catch {
+            input.removeTap(onBus: 0)
+            state = .needsPermission
+        }
+    }
+
+    private func applySensitivity() {
+        gate.threshold = switch config.string("voice.sensitivity") { case "low": 0.03; case "high": 0.008; default: 0.015 }
+    }
+
+    private func consume(_ samples: [Float], level: Float) {
+        // While the assistant talks, the microphone would hear it, so only a stop command is listened for.
+        guard state == .listening || state == .hearing || state == .speaking else { return }
+        let seconds = Double(samples.count) / sampleRate
+        if !gate.isSpeaking {
+            preRoll.append(samples)
+            if preRoll.count > 4 { preRoll.removeFirst() }
+        }
+        switch gate.feed(level: level, seconds: seconds) {
+        case .speechStarted:
+            captured = preRoll.flatMap { $0 }
+            preRoll = []
+            if state == .listening { state = .hearing }
+        case .speechEnded:
+            captured += samples
+            finishUtterance()
+        case .discarded:
+            captured = []
+            if state == .hearing { state = .listening }
+        case nil:
+            if gate.isSpeaking { captured += samples }
+        }
+    }
+
+    private func finishUtterance() {
+        let samples = captured
+        captured = []
+        let wasSpeaking = speaker.isSpeaking
+        state = .transcribing
+        let rate = sampleRate
+        let language = config.string("voice.language")
+        Task {
+            let text = (try? await transcriber.transcribe(samples: samples, sampleRate: rate, language: language == "auto" ? nil : language)) ?? ""
+            handle(text, whileSpeaking: wasSpeaking)
+        }
+    }
+
+    private func handle(_ text: String, whileSpeaking: Bool) {
+        defer { if state == .transcribing { state = speaker.isSpeaking ? .speaking : .listening } }
+        let spoken = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !spoken.isEmpty else { return }
+        lastHeard = spoken
+        if WakeWordMatcher.isStop(spoken), whileSpeaking || agent.isBusy {
+            speaker.stop()
+            agent.cancel()
+            return
+        }
+        if whileSpeaking { return }
+        let matcher = WakeWordMatcher(phrases: config.strings("voice.wakePhrases"))
+        switch matcher.match(spoken) {
+        case .command(let command):
+            send(command)
+        case .wake:
+            extendConversation()
+            NSSound(named: "Tink")?.play()
+        case .ignored:
+            if Date() < conversationUntil, !agent.isBusy { send(spoken) }
+        }
+    }
+
+    private func send(_ text: String) {
+        guard !agent.isBusy else { return }
+        lastTurnWasVoice = true
+        extendConversation()
+        agent.send("[voice] " + text)
+    }
+
+    private func extendConversation() {
+        conversationUntil = Date().addingTimeInterval(Double(max(config.int("voice.followUpSeconds"), 0)))
+    }
+
+    /// Called by the app when the assistant finishes any turn.
+    func turnFinished(_ answer: String) {
+        defer { lastTurnWasVoice = false }
+        guard lastTurnWasVoice, config.bool("voice.speakReplies"), isListening, !answer.isEmpty else { return }
+        state = .speaking
+        speaker.speak(answer)
+    }
+
+    /// Says something unprompted (a routine result, or the `speak` tool).
+    func say(_ text: String) {
+        guard !QuietHours.contains(Date(), spec: config.string("initiative.quietHours")) else { return }
+        speaker.speak(text)
+        if isListening { state = .speaking }
+    }
+
+    /// Re-reads settings the assistant may have changed.
+    func syncWithConfig() {
+        if config.bool("voice.enabled") { if state == .off { start() } } else if isListening { stop() }
+        applySensitivity()
+    }
+}
+
+/// Transcribes short utterances on this Mac only, so always-on listening never uploads audio.
+actor LocalTranscriber {
+    func transcribe(samples: [Float], sampleRate: Double, language: String?) async throws -> String {
+        guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)) else { return "" }
+        buffer.frameLength = AVAudioFrameCount(samples.count)
+        samples.withUnsafeBufferPointer { buffer.floatChannelData![0].update(from: $0.baseAddress!, count: samples.count) }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("utterance-\(UUID().uuidString).wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+        do {
+            let file = try AVAudioFile(forWriting: url, settings: format.settings)
+            try file.write(from: buffer)
+        }
+        var settings = await MainActor.run { TranscriptionSettings.fromDefaults() }
+        if settings.engine == .api { settings.engine = EngineID.apple.isAvailable ? .apple : .whisper }
+        if let language { settings.language = language }
+        let segments = try await Engines.make(settings).transcribe(fileURL: url, language: settings.languageCode)
+        return segments.map(\.text).joined(separator: " ")
+    }
+}

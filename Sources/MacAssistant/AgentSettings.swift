@@ -48,7 +48,8 @@ enum AgentSettings {
         return AgentLaunchConfig(
             ompURL: ompURL, helperURL: helperURL, workingDirectory: directory,
             environment: environment, helperEnvironment: helperEnvironment,
-            preferredModel: (model?.isEmpty ?? true) ? nil : model
+            preferredModel: (model?.isEmpty ?? true) ? nil : model,
+            memoryDigest: MemoryStore().digest()
         )
     }
 }

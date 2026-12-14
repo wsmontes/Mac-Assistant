@@ -1,0 +1,118 @@
+import XCTest
+@testable import AssistantCore
+
+final class CompanionTests: XCTestCase {
+    private func tempFile(_ name: String) -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString)-\(name)")
+    }
+
+    // MARK: Memory
+
+    func testMemoryRememberSearchForgetAndDigest() throws {
+        let store = MemoryStore(file: tempFile("m.json"))
+        let a = try store.remember("Minha filha se chama Luísa", tags: ["família"])
+        try store.remember("Prefiro respostas curtas")
+        XCTAssertEqual(try store.remember("prefiro respostas curtas").id, store.all()[1].id, "duplicates are merged")
+        XCTAssertEqual(store.all().count, 2)
+        XCTAssertEqual(store.search("quem é a luisa?").first?.id, a.id, "accent-insensitive search")
+        XCTAssertTrue(store.digest().contains("- Prefiro respostas curtas"))
+        XCTAssertTrue(store.digest(maxCharacters: 10).isEmpty)
+        XCTAssertTrue(try store.forget(id: a.id))
+        XCTAssertEqual(store.all().count, 1)
+    }
+
+    // MARK: Routines
+
+    private var calendar: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        return c
+    }
+    private func date(_ s: String) -> Date { ISO8601DateFormatter().date(from: s)! }
+
+    func testDailyScheduleHonoursWeekdays() {
+        // 2025-01-06 is a Monday (weekday 2). Only Wednesdays (4) at 09:30.
+        let schedule = Schedule.daily(hour: 9, minute: 30, weekdays: [4])
+        XCTAssertEqual(schedule.next(after: date("2025-01-06T10:00:00Z"), calendar: calendar), date("2025-01-08T09:30:00Z"))
+        XCTAssertEqual(Schedule.daily(hour: 9, minute: 30).next(after: date("2025-01-06T08:00:00Z"), calendar: calendar), date("2025-01-06T09:30:00Z"))
+    }
+
+    func testOnceAndEverySchedules() {
+        let now = date("2025-01-06T10:00:00Z")
+        XCTAssertNil(Schedule.once(at: now.addingTimeInterval(-1)).next(after: now))
+        XCTAssertEqual(Schedule.every(minutes: 15).next(after: now), now.addingTimeInterval(900))
+        XCTAssertNil(Schedule.every(minutes: 0).next(after: now))
+    }
+
+    func testClaimDueFiresOncePerOccurrence() throws {
+        let store = RoutineStore(file: tempFile("r.json"))
+        let start = date("2025-01-06T10:00:00Z")
+        let every = try store.add(title: "Check", prompt: "p", schedule: .every(minutes: 10), now: start)
+        let once = try store.add(title: "Call", prompt: "q", schedule: .once(at: start.addingTimeInterval(60)), now: start)
+        XCTAssertTrue(store.claimDue(now: start.addingTimeInterval(30)).isEmpty)
+        XCTAssertEqual(store.claimDue(now: start.addingTimeInterval(120)).map(\.id), [once.id])
+        XCTAssertTrue(store.claimDue(now: start.addingTimeInterval(130)).isEmpty, "one-time routine does not repeat")
+        // The Mac slept for hours: the interval routine runs once, not once per missed slot.
+        XCTAssertEqual(store.claimDue(now: start.addingTimeInterval(5 * 3600)).map(\.id), [every.id])
+        XCTAssertTrue(store.claimDue(now: start.addingTimeInterval(5 * 3600 + 60)).isEmpty)
+        XCTAssertThrowsError(try store.add(title: "x", prompt: "y", schedule: .once(at: start.addingTimeInterval(-5)), now: start))
+    }
+
+    // MARK: Voice
+
+    func testWakeWord() {
+        let m = WakeWordMatcher(phrases: WakeWordMatcher.defaultPhrases)
+        XCTAssertEqual(m.match("Hey Mac"), .wake)
+        XCTAssertEqual(m.match("Ei, Mac! Que horas são?"), .command("Que horas são?"))
+        XCTAssertEqual(m.match("Assistente, resuma o áudio da Pátria"), .command("resuma o áudio da Pátria"))
+        XCTAssertEqual(m.match("o assistente disse que sim"), .ignored)
+        XCTAssertEqual(m.match("assistentes são úteis"), .ignored)
+        XCTAssertEqual(m.match(""), .ignored)
+        XCTAssertTrue(WakeWordMatcher.isStop("Pára!"))
+        XCTAssertFalse(WakeWordMatcher.isStop("para casa"))
+    }
+
+    func testSpeechGateSegmentsUtterances() {
+        var gate = SpeechGate(threshold: 0.1, minimumSpeech: 0.3, endSilence: 0.5)
+        var events: [SpeechGate.Event] = []
+        let levels: [Float] = [0, 0, 0.5, 0.5, 0.5, 0, 0.5, 0, 0, 0, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0, 0]
+        for level in levels { if let e = gate.feed(level: level, seconds: 0.1) { events.append(e) } }
+        XCTAssertEqual(events.count, 4)
+        XCTAssertEqual(events[0], .speechStarted)
+        guard case .speechEnded(let d) = events[1] else { return XCTFail("\(events)") }
+        XCTAssertEqual(d, 0.5, accuracy: 0.001)
+        XCTAssertEqual(events[2], .speechStarted)
+        XCTAssertEqual(events[3], .discarded, "a click is not speech")
+    }
+
+    func testQuietHoursAndConfig() throws {
+        let c = calendar
+        XCTAssertTrue(QuietHours.contains(date("2025-01-06T23:30:00Z"), spec: "22:00-07:00", calendar: c))
+        XCTAssertTrue(QuietHours.contains(date("2025-01-06T06:59:00Z"), spec: "22:00-07:00", calendar: c))
+        XCTAssertFalse(QuietHours.contains(date("2025-01-06T12:00:00Z"), spec: "22:00-07:00", calendar: c))
+        XCTAssertFalse(QuietHours.contains(date("2025-01-06T12:00:00Z"), spec: "", calendar: c))
+
+        let store = ConfigStore(file: tempFile("c.json"))
+        XCTAssertEqual(store.bool("voice.speakReplies"), true, "defaults apply")
+        try store.set("voice.enabled", true)
+        XCTAssertTrue(store.bool("voice.enabled"))
+        XCTAssertThrowsError(try store.set("voice.enabled", "yes"))
+        XCTAssertThrowsError(try store.set("voice.sensitivity", "loud"))
+        XCTAssertThrowsError(try store.set("nope.key", 1))
+        try store.set("custom.pomodoro.minutes", 25)
+        XCTAssertEqual(store.get("custom.pomodoro.minutes")?.int, 25)
+        try store.set("voice.enabled", .null)
+        XCTAssertFalse(store.bool("voice.enabled"), "null restores the default")
+
+        try store.set("agents.gemini", ["executable": "gemini", "arguments": ["-p", "{prompt}"]])
+        XCTAssertThrowsError(try store.set("agents.bad", ["executable": "x", "arguments": ["no placeholder"]]))
+        let ids = ExternalAgents.profiles(config: store).map(\.id)
+        XCTAssertEqual(ids, ["claude", "codex", "gemini", "omp"])
+    }
+
+    func testExternalAgentRunsWithoutShell() async throws {
+        let profile = AgentProfile(id: "echo", name: "Echo", executable: "/bin/echo", arguments: ["{prompt}"], configFiles: [], enabled: true, timeoutSeconds: 10)
+        let out = try await ExternalAgents.ask(profile, prompt: "hello; touch /tmp/should-not-exist $(id)", directory: nil)
+        XCTAssertEqual(out, "hello; touch /tmp/should-not-exist $(id)")
+    }
+}

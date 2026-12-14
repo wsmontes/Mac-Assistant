@@ -11,6 +11,15 @@ Transcribing audio, video and WhatsApp exports is one of the things it can do, n
 - **Extensions.** Windows, tools and automations (declarative batch pipelines over folders), written by the assistant or by you. See below.
 - **Transcription.** Apple's on-device engine, Whisper (models bundled in the app) or any OpenAI-compatible cloud API. Drop audio, video, a folder or a WhatsApp export and get `.txt`, `.md`, `.html`, `.json`, `.csv` or `.srt`.
 
+## Presence, initiative and openness
+
+- **Voice.** Say the wake phrase ("hey mac", "assistente", editable). The chain is microphone level → speech gate → on-device transcription (Apple Speech or Whisper, never the cloud) → wake phrase → assistant. The model is called only after the phrase, so always-on listening costs no tokens. Answers to spoken questions are read aloud with the system voice (`AVSpeechSynthesizer`). Say "stop" to interrupt.
+- **Initiative.** The assistant schedules its own routines (once, every N minutes, daily with weekdays). The app checks the clock locally and calls the model only when one is due. A daily run budget and quiet hours limit cost and interruptions. A routine that has nothing to say answers "quiet" and stays silent.
+- **Memory.** Durable facts live in `Memory.json`, and a capped digest is added to each conversation.
+- **One config file.** `~/Library/Application Support/MacAssistant/Config.json` holds every setting. Known keys are type-checked, `custom.*` is free-form, and the assistant reads and edits it with `config_get` and `config_set`.
+- **Other agents.** `agent_list`, `agent_inspect` and `agent_ask` run Codex (`codex exec`), Claude Code (`claude -p`) and OMP, and read their `config.toml`, `AGENTS.md`, `CLAUDE.md` and `settings.json`. Add any CLI agent with `config_set agents.<id>`.
+- **Open standards, local first.** Agent Client Protocol and MCP for agents and tools, JSON Schema for manifests, JSON files for state, git for history, `macassistant://` links, system speech and voices. Everything is a plain file you can read and edit.
+
 ## Extensions
 
 An extension is a folder in `~/Library/Application Support/MacAssistant/Extensions/` with a `manifest.json` (validated against a published [JSON Schema](Sources/AssistantCore/Extensions/ExtensionSchema.swift)):

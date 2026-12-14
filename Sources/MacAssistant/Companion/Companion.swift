@@ -1,0 +1,74 @@
+import AppKit
+import Foundation
+import AssistantCore
+
+/// Ties together what makes the assistant feel present: voice, routines, memory and the settings the assistant can edit.
+@MainActor
+final class Companion {
+    let config = ConfigStore()
+    let routines = RoutineStore()
+    let voice: VoiceController
+    private let agent: AgentSession
+    private var pending: [Routine] = []
+    private var currentRoutine: Routine?
+    private var timer: Timer?
+    private var runsToday = 0
+    private var runsDay = Calendar.current.startOfDay(for: Date())
+
+    init(agent: AgentSession) {
+        self.agent = agent
+        voice = VoiceController(agent: agent, config: config)
+        agent.onTurnFinished = { [weak self] answer in self?.turnFinished(answer) }
+    }
+
+    func start() {
+        // Cheap local checks every few seconds. The model is only called when a routine is due or the user speaks.
+        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.tick() }
+        }
+        tick()
+    }
+
+    private func tick() {
+        voice.syncWithConfig()
+        let now = Date()
+        if !Calendar.current.isDate(now, inSameDayAs: runsDay) { runsDay = Calendar.current.startOfDay(for: now); runsToday = 0 }
+        guard config.bool("initiative.routinesEnabled"),
+              !QuietHours.contains(now, spec: config.string("initiative.quietHours")) else { return }
+        pending += routines.claimDue(now: now)
+        guard !agent.isBusy, currentRoutine == nil, let next = pending.first else { return }
+        pending.removeFirst()
+        guard runsToday < config.int("initiative.dailyRunBudget") else { return }
+        runsToday += 1
+        currentRoutine = next
+        agent.send("[routine] \(next.title): \(next.prompt)")
+    }
+
+    private func turnFinished(_ answer: String) {
+        if let routine = currentRoutine {
+            currentRoutine = nil
+            let text = answer.trimmingCharacters(in: CharacterSet(charactersIn: ". \n")).lowercased()
+            if !answer.isEmpty, text != "quiet" {
+                Notifier.post(id: UUID(), heading: routine.title, body: String(answer.prefix(200)))
+                if voice.isListening { voice.say(answer) }
+            }
+        } else {
+            voice.turnFinished(answer)
+        }
+    }
+
+    func handle(_ url: URL) -> Bool {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
+        switch url.host {
+        case "speak":
+            voice.say(value("text") ?? "")
+            return true
+        case "notify":
+            Notifier.post(id: UUID(), heading: value("title") ?? "Mac Assistant", body: value("body") ?? "")
+            return true
+        default:
+            return false
+        }
+    }
+}

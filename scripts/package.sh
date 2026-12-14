@@ -39,6 +39,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>Mac Assistant listens for your wake phrase and transcribes what you say on this Mac.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Mac Assistant uses Apple's on-device speech recognition for voice commands.</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSHumanReadableCopyright</key><string>Copyright © $(date +%Y) Wagner Montes. MIT License.</string>
   <key>CFBundleURLTypes</key>

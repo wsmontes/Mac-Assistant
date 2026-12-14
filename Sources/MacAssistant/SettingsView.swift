@@ -12,6 +12,8 @@ struct SettingsView: View {
                 .tabItem { Label("Transcription", systemImage: "waveform") }
             AISettingsView()
                 .tabItem { Label("AI", systemImage: "sparkles") }
+            CompanionSettingsView()
+                .tabItem { Label("Voice", systemImage: "mic") }
         }
         .frame(width: 520, height: 520)
     }

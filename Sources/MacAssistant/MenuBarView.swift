@@ -105,6 +105,13 @@ struct MenuBarView: View {
         HStack(spacing: 4) {
             Button("Open Mac Assistant", action: showMainWindow)
             Spacer()
+            Button {
+                let on = !AppModel.companion.voice.isListening
+                try? AppModel.companion.config.set("voice.enabled", .bool(on))
+                AppModel.companion.voice.syncWithConfig()
+            } label: { Image(systemName: AppModel.companion.voice.isListening ? "mic.fill" : "mic.slash") }
+                .help("Listen for the wake phrase")
+                .accessibilityLabel("Toggle listening")
             SettingsLink { Image(systemName: "gearshape") }
                 .help("Settings")
                 .accessibilityLabel("Settings")

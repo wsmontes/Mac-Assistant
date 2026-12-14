@@ -44,8 +44,11 @@ public struct AgentLaunchConfig: Sendable {
     /// Environment for the Mac Assistant tool server.
     public var helperEnvironment: [String: String]
     public var preferredModel: String?
+    /// What the assistant remembers about the user, added to its instructions.
+    public var memoryDigest: String
 
-    public init(ompURL: URL?, helperURL: URL?, workingDirectory: URL, environment: [String: String] = [:], helperEnvironment: [String: String] = [:], preferredModel: String? = nil) {
+    public init(ompURL: URL?, helperURL: URL?, workingDirectory: URL, environment: [String: String] = [:], helperEnvironment: [String: String] = [:], preferredModel: String? = nil, memoryDigest: String = "") {
+        self.memoryDigest = memoryDigest
         self.ompURL = ompURL
         self.helperURL = helperURL
         self.workingDirectory = workingDirectory
@@ -75,6 +78,8 @@ public final class AgentSession {
     public var policy: ApprovalPolicy { didSet { if policy != oldValue { needsRestart = true } } }
     /// Called when the agent waits on the user, so the app can bring itself forward.
     public var onNeedsAttention: (() -> Void)?
+    /// Called when a prompt has been answered, with the assistant's closing text for that turn.
+    public var onTurnFinished: ((String) -> Void)?
 
     private let configProvider: () -> AgentLaunchConfig
     private var connection: ACPConnection?
@@ -100,7 +105,8 @@ public final class AgentSession {
     public func send(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !isBusy else { return }
-        entries.append(AgentEntry(.user, text: trimmed))
+        let before = entries.count
+        entries.append(AgentEntry(.user, text: Self.displayText(trimmed)))
         isBusy = true
         Task {
             do {
@@ -114,7 +120,15 @@ public final class AgentSession {
                 addNotice(error.localizedDescription)
             }
             isBusy = false
+            let answer = entries.dropFirst(before).last { $0.kind == .assistant }?.text ?? ""
+            onTurnFinished?(answer.trimmingCharacters(in: .whitespacesAndNewlines))
         }
+    }
+
+    /// Prompts from voice and routines carry a tag for the model; the transcript shows only what was said or scheduled.
+    static func displayText(_ prompt: String) -> String {
+        for tag in ["[voice] ", "[routine] "] where prompt.hasPrefix(tag) { return String(prompt.dropFirst(tag.count)) }
+        return prompt
     }
 
     public func cancel() {
@@ -190,7 +204,7 @@ public final class AgentSession {
 
         let helperAvailable = config.helperURL.map { FileManager.default.isExecutableFile(atPath: $0.path) } ?? false
         var arguments = ["acp", "--approval-mode", "write", "--no-session",
-                         "--append-system-prompt", AgentPrompts.system(for: policy, helperAvailable: helperAvailable)]
+                         "--append-system-prompt", AgentPrompts.system(for: policy, helperAvailable: helperAvailable, memory: config.memoryDigest)]
         if let model = config.preferredModel ?? currentModel { arguments += ["--model", model] }
 
         let connection = ACPConnection(
