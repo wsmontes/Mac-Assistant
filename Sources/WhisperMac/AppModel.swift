@@ -32,6 +32,8 @@ enum SidebarItem: Hashable {
 @MainActor @Observable
 final class Navigation {
     var selection: SidebarItem?
+    /// Bumped to ask the always-alive menu bar label to open the main window.
+    var windowRequest = 0
 }
 
 /// App-wide state shared by the menu bar popover, the main window and the app delegate.
@@ -64,7 +66,10 @@ enum AppModel {
             if let job = queue.add(result.media).last {
                 firstSelection = firstSelection ?? .job(job.id)
             }
-            if let firstSelection { navigation.selection = firstSelection }
+            if let firstSelection {
+                navigation.selection = firstSelection
+                navigation.windowRequest += 1
+            }
         }
     }
 }

@@ -12,9 +12,7 @@ struct WhisperMacApp: App {
         MenuBarExtra {
             MenuBarView().environment(queue).environment(library).environment(navigation)
         } label: {
-            Image(systemName: "waveform")
-                .symbolEffect(.variableColor.iterative, isActive: queue.isRunning || library.current != nil)
-                .accessibilityLabel("Whisper Mac")
+            MenuBarIcon(isActive: queue.isRunning || library.current != nil, navigation: navigation)
         }
         .menuBarExtraStyle(.window)
 
@@ -60,5 +58,22 @@ private extension Scene {
             return self.defaultLaunchBehavior(.suppressed)
         }
         return self
+    }
+}
+
+/// The menu bar label is the one view that is always alive, so it also opens the main window on request.
+private struct MenuBarIcon: View {
+    let isActive: Bool
+    let navigation: Navigation
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Image(systemName: "waveform")
+            .symbolEffect(.variableColor.iterative, isActive: isActive)
+            .accessibilityLabel("Whisper Mac")
+            .onChange(of: navigation.windowRequest) {
+                openWindow(id: "main")
+                NSApp.activate(ignoringOtherApps: true)
+            }
     }
 }
