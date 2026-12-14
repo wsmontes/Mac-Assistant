@@ -125,6 +125,28 @@ public enum ExtensionDocs {
     print(json.dumps({"words": len(data.get("text", "").split())}))
     ```
 
+    ## Automations
+
+    An automation is a batch pipeline declared in the manifest under `automations`. It calls tools in order, once, or once for
+    every file in a folder and its subfolders. The user starts it, or you do with `automation_run`. Everything is JSON:
+    tools read and write JSON, inputs are described with JSON Schema, and the definition itself is validated by `extension.schema.json`.
+
+    ```json
+    "automations": [{
+      "id": "count-notes",
+      "name": "Count words in notes",
+      "inputSchema": { "type": "object", "required": ["folder"], "properties": { "folder": { "type": "string" } } },
+      "batch": { "folder": "{{input.folder}}", "extensions": ["txt", "md"] },
+      "steps": [{ "id": "count", "tool": "count_words", "input": { "path": "{{item.path}}" } }]
+    }]
+    ```
+
+    Placeholders in step inputs: `{{input.x}}` (what the run was started with), `{{item.path}}`, `{{item.name}}`, `{{item.stem}}`,
+    `{{item.extension}}`, `{{item.folder}}` (batch only) and `{{steps.ID.field}}` (output of an earlier step). A value that is only
+    one placeholder keeps its JSON type. A step may call another extension's tool as `other-id/tool`. A failing step stops that
+    pass unless `continueOnError` is true; other files still run. Automations need `permissions.scripts`. Because tools can be written
+    in any language, an automation can do anything a script can, so write the tool, then the automation, and tell the user what it touches.
+
     ## Good practice
 
     - One clear purpose per extension. Prefer several small ones to one large one.

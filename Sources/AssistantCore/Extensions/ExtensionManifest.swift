@@ -54,6 +54,31 @@ public struct ExtensionTool: Codable, Equatable, Sendable, Identifiable {
     public var id: String { name }
 }
 
+public struct AutomationBatch: Codable, Equatable, Sendable {
+    /// Folder to walk, including subfolders. May use `{{input.x}}`.
+    public var folder: String
+    /// Lowercase file extensions without the dot. Empty or missing means every file.
+    public var extensions: [String]?
+}
+
+public struct AutomationStep: Codable, Equatable, Sendable, Identifiable {
+    public var id: String
+    /// A tool of this extension, or `other-extension/tool`.
+    public var tool: String
+    public var input: JSONValue?
+    public var continueOnError: Bool?
+}
+
+/// A declarative pipeline: ordered tool calls, optionally repeated for every file in a folder.
+public struct ExtensionAutomation: Codable, Equatable, Sendable, Identifiable {
+    public var id: String
+    public var name: String
+    public var description: String?
+    public var inputSchema: JSONValue?
+    public var batch: AutomationBatch?
+    public var steps: [AutomationStep]
+}
+
 public struct ExtensionManifest: Codable, Equatable, Sendable {
     public var schema: Int
     public var id: String
@@ -64,6 +89,7 @@ public struct ExtensionManifest: Codable, Equatable, Sendable {
     public var permissions: ExtensionPermissions?
     public var windows: [ExtensionWindow]?
     public var tools: [ExtensionTool]?
+    public var automations: [ExtensionAutomation]?
 
     public var allPermissions: ExtensionPermissions { permissions ?? ExtensionPermissions() }
 }

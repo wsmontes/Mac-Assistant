@@ -116,4 +116,43 @@ final class ExtensionStoreTests: XCTestCase {
             XCTFail("expected a failure")
         } catch { XCTAssertTrue(error.localizedDescription.contains("no tool named")) }
     }
+
+    func testAutomationRunsOncePerFileInSubfolders() async throws {
+        let data = root.appendingPathComponent("data/sub", isDirectory: true)
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        try "a b c".write(to: root.appendingPathComponent("data/one.txt"), atomically: true, encoding: .utf8)
+        try "d e".write(to: data.appendingPathComponent("two.txt"), atomically: true, encoding: .utf8)
+        try "x".write(to: data.appendingPathComponent("skip.bin"), atomically: true, encoding: .utf8)
+        try writeManifest("auto-demo", [
+            "schema": 1, "id": "auto-demo", "name": "Auto", "version": "1.0.0",
+            "permissions": ["scripts": true],
+            "tools": [["name": "words", "description": "Count", "command": ["python3", "w.py"]]],
+            "automations": [[
+                "id": "count", "name": "Count",
+                "batch": ["folder": "{{input.folder}}", "extensions": ["txt"]],
+                "steps": [["id": "w", "tool": "words", "input": ["path": "{{item.path}}", "label": "file {{item.name}}"]],
+                          ["id": "again", "tool": "words", "input": ["path": "{{item.path}}", "prev": "{{steps.w.words}}"]]],
+            ]],
+        ])
+        try """
+        import json, sys
+        d = json.load(sys.stdin)
+        print(json.dumps({"words": len(open(d["path"]).read().split()), "prev": d.get("prev")}))
+        """.write(to: root.appendingPathComponent("auto-demo/w.py"), atomically: true, encoding: .utf8)
+        let demo = try store.info(id: "auto-demo"); XCTAssertTrue(demo.isValid, demo.problems.joined())
+
+        let runs = try await store.runAutomation(extension: "auto-demo", automation: "count", input: ["folder": .string(root.appendingPathComponent("data").path)])
+        XCTAssertEqual(runs.count, 2)
+        XCTAssertEqual(runs.map { $0.steps["w"]?["words"]?.int }, [3, 2])
+        XCTAssertEqual(runs.map { $0.steps["again"]?["prev"]?.int }, [3, 2])
+        XCTAssertTrue(runs.allSatisfy { $0.error == nil })
+    }
+
+    func testAutomationWithUnknownToolIsInvalid() throws {
+        try writeManifest("bad-auto", [
+            "schema": 1, "id": "bad-auto", "name": "Bad", "version": "1.0.0", "permissions": ["scripts": true],
+            "automations": [["id": "a", "name": "A", "steps": [["id": "s", "tool": "nope"]]]],
+        ])
+        XCTAssertTrue(try store.info(id: "bad-auto").problems.joined().contains("not a tool of this extension"))
+    }
 }

@@ -81,6 +81,10 @@ let extensionTools: [JSONValue] = [
      "description": "Run one of an extension's tools with a JSON input and return its JSON output.",
      "inputSchema": schema(["id": prop("string", "Extension id."), "tool": prop("string", "Tool name."), "input": ["type": "object", "description": "JSON input for the tool."]], required: ["id", "tool"]),
      "annotations": ["readOnlyHint": false, "destructiveHint": false]],
+    ["name": "automation_run",
+     "description": "Run an extension's automation: its steps in order, once or for every file in a folder and its subfolders. Returns one result per pass.",
+     "inputSchema": schema(["id": prop("string", "Extension id."), "automation": prop("string", "Automation id."), "input": ["type": "object", "description": "JSON input, available to steps as {{input.x}}."]], required: ["id", "automation"]),
+     "annotations": ["readOnlyHint": false, "destructiveHint": false]],
     ["name": "extension_history",
      "description": "List saved versions of an extension, newest first. Every change is recorded automatically.",
      "inputSchema": schema(["id": prop("string", "Extension id."), "limit": prop("integer", "Default 20.")], required: ["id"]),
@@ -250,7 +254,8 @@ func runTool(_ name: String, _ args: JSONValue, progressToken: JSONValue?) async
             ["id": .string(info.id), "name": .string(info.displayName), "valid": .bool(info.isValid),
              "problems": .array(info.problems.map { .string($0) }),
              "windows": .array((info.manifest?.windows ?? []).map { .string($0.id) }),
-             "tools": .array((info.manifest?.tools ?? []).map { .string($0.name) })]
+             "tools": .array((info.manifest?.tools ?? []).map { .string($0.name) }),
+             "automations": .array((info.manifest?.automations ?? []).map { .string($0.id) })]
         })
 
     case "extension_validate":
@@ -275,6 +280,16 @@ func runTool(_ name: String, _ args: JSONValue, progressToken: JSONValue?) async
 
     case "extension_run_tool":
         return try await extensions.runTool(extension: args["id"]?.string ?? "", tool: args["tool"]?.string ?? "", input: args["input"] ?? [:])
+
+    case "automation_run":
+        let runs = try await extensions.runAutomation(extension: args["id"]?.string ?? "", automation: args["automation"]?.string ?? "", input: args["input"] ?? [:])
+        let results: [JSONValue] = runs.map { run in
+            var o: [String: JSONValue] = ["steps": .object(run.steps)]
+            if let item = run.item { o["item"] = .string(item) }
+            if let error = run.error { o["error"] = .string(error) }
+            return .object(o)
+        }
+        return ["passes": .number(Double(runs.count)), "failed": .number(Double(runs.filter { $0.error != nil }.count)), "results": .array(results)]
 
     case "extension_history":
         let entries = try extensions.history(id: args["id"]?.string ?? "", limit: args["limit"]?.int ?? 20)

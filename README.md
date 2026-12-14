@@ -8,7 +8,7 @@ Transcribing audio, video and WhatsApp exports is one of the things it can do, n
 
 - **Assistant.** Chat, or press **⌥Space** from any app for a quick panel. It runs on [OMP](https://github.com/can1357/oh-my-pi) over the Agent Client Protocol and uses the login you already have there. Keys for OpenAI, Anthropic and DeepSeek are stored in the Keychain.
 - **Approvals you control.** *Ask Each Time*, *Guided* (rules in your own words, a work folder, never delete) or *Free* (the model is told to warn before anything irreversible).
-- **Extensions.** Windows, tools and, soon, automations, written by the assistant or by you. See below.
+- **Extensions.** Windows, tools and automations (declarative batch pipelines over folders), written by the assistant or by you. See below.
 - **Transcription.** Apple's on-device engine, Whisper (models bundled in the app) or any OpenAI-compatible cloud API. Drop audio, video, a folder or a WhatsApp export and get `.txt`, `.md`, `.html`, `.json`, `.csv` or `.srt`.
 
 ## Extensions
@@ -20,7 +20,7 @@ An extension is a folder in `~/Library/Application Support/MacAssistant/Extensio
 - **Permissions** are declared in the manifest and approved by you once, and again if they change.
 - **History.** Every change is committed to a git repository in that folder. The extension page has a Restore button.
 
-The assistant gets the app's own tools through an MCP server (`assistant-mcp`, bundled in the app): `extension_docs`, `extension_create`, `extension_validate`, `extension_open_window`, `extension_run_tool`, `extension_history`, `extension_revert`, plus the WhatsApp and transcription tools. It reads the guide the app writes to `EXTENSIONS.md` and builds from there. Windows reload on every save.
+The assistant gets the app's own tools through an MCP server (`assistant-mcp`, bundled in the app): `extension_docs`, `extension_create`, `extension_validate`, `extension_open_window`, `extension_run_tool`, `automation_run`, `extension_history`, `extension_revert`, plus the WhatsApp and transcription tools. It reads the guide the app writes to `EXTENSIONS.md` and builds from there. Windows reload on every save.
 
 Links of the form `macassistant://open-window?extension=ID&window=ID` open a window, so other apps and scripts can use them too.
 

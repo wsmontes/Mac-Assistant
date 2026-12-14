@@ -63,6 +63,46 @@ public enum ExtensionSchema {
               "timeoutSeconds": { "type": "integer", "minimum": 1, "maximum": 600 }
             }
           }
+        },
+        "automations": {
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "steps"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$" },
+              "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "description": { "type": "string", "maxLength": 300 },
+              "inputSchema": { "type": "object", "description": "JSON Schema of the input the automation is run with." },
+              "batch": {
+                "type": "object",
+                "required": ["folder"],
+                "additionalProperties": false,
+                "properties": {
+                  "folder": { "type": "string", "minLength": 1, "description": "Folder walked recursively, for example \"{{input.folder}}\"." },
+                  "extensions": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9]+$" } }
+                }
+              },
+              "steps": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "items": {
+                  "type": "object",
+                  "required": ["id", "tool"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$" },
+                    "tool": { "type": "string", "description": "A tool of this extension, or \"extension-id/tool\"." },
+                    "input": { "description": "JSON given to the tool. Strings may use {{input.x}}, {{item.path}}, {{item.name}} and {{steps.ID.field}}." },
+                    "continueOnError": { "type": "boolean" }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }

@@ -103,7 +103,18 @@ public struct ExtensionStore: Sendable {
         for (i, t) in (m.tools ?? []).enumerated() {
             if !seenTools.insert(t.name).inserted { problems.append("/tools/\(i)/name: duplicate tool name \"\(t.name)\".") }
         }
-        if !(m.tools ?? []).isEmpty, !m.allPermissions.scripts { problems.append("/permissions/scripts: must be true because the extension has tools.") }
+        var seenAutomations = Set<String>()
+        for (i, a) in (m.automations ?? []).enumerated() {
+            if !seenAutomations.insert(a.id).inserted { problems.append("/automations/\(i)/id: duplicate automation id \"\(a.id)\".") }
+            var seenSteps = Set<String>()
+            for (j, step) in a.steps.enumerated() {
+                if !seenSteps.insert(step.id).inserted { problems.append("/automations/\(i)/steps/\(j)/id: duplicate step id \"\(step.id)\".") }
+                if !step.tool.contains("/"), !seenTools.contains(step.tool) {
+                    problems.append("/automations/\(i)/steps/\(j)/tool: \"\(step.tool)\" is not a tool of this extension.")
+                }
+            }
+        }
+        if !(m.tools ?? []).isEmpty || !(m.automations ?? []).isEmpty, !m.allPermissions.scripts { problems.append("/permissions/scripts: must be true because the extension has tools or automations.") }
         let home = NSHomeDirectory()
         for folder in m.allPermissions.folders {
             let path = (folder as NSString).expandingTildeInPath
