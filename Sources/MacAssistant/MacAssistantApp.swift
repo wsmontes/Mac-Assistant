@@ -9,24 +9,27 @@ struct MacAssistantApp: App {
     @State private var navigation = AppModel.navigation
     @State private var agent = AppModel.agent
     @State private var extensions = AppModel.extensions
+    @State private var composer = AppModel.composer
 
     var body: some Scene {
         MenuBarExtra {
-            MenuBarView().environment(queue).environment(library).environment(navigation).environment(agent).environment(extensions)
+            MenuBarView().environment(queue).environment(library).environment(navigation).environment(agent).environment(extensions).environment(composer)
         } label: {
-            MenuBarIcon(isActive: queue.isRunning || library.current != nil, navigation: navigation)
+            MenuBarIcon(agent: agent, isWorking: queue.isRunning || library.current != nil, navigation: navigation)
         }
         .menuBarExtraStyle(.window)
 
         Window("Mac Assistant", id: "main") {
-            MainWindow().environment(queue).environment(library).environment(navigation).environment(agent).environment(extensions)
+            MainWindow().environment(queue).environment(library).environment(navigation).environment(agent).environment(extensions).environment(composer)
         }
-        .defaultSize(width: 820, height: 520)
+        .defaultSize(width: 1000, height: 660)
         .launchedHidden()
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("Open…") { AppModel.ingest(FilePicker.choose()) }
+                Button("Attach Files…") { composer.attach(FilePicker.choose()); navigation.selection = .assistant }
                     .keyboardShortcut("o")
+                Button("Transcribe Files…") { AppModel.ingest(FilePicker.choose()) }
+                    .keyboardShortcut("o", modifiers: [.command, .shift])
             }
         }
 
@@ -72,15 +75,20 @@ private extension Scene {
 }
 
 /// The menu bar label is the one view that is always alive, so it also opens the main window on request.
+/// The symbol shows what the assistant is doing.
 private struct MenuBarIcon: View {
-    let isActive: Bool
+    let agent: AgentSession
+    let isWorking: Bool
     let navigation: Navigation
     @Environment(\.openWindow) private var openWindow
 
+    private var needsYou: Bool { agent.entries.contains { $0.kind == .permission && $0.resolution == .pending } }
+    private var busy: Bool { agent.isBusy || isWorking }
+
     var body: some View {
-        Image(systemName: "waveform")
-            .symbolEffect(.variableColor.iterative, isActive: isActive)
-            .accessibilityLabel("Mac Assistant")
+        Image(systemName: needsYou ? "exclamationmark.bubble.fill" : (AppModel.companion.voice.isListening ? "sparkle.magnifyingglass" : "sparkle"))
+            .symbolEffect(.pulse, isActive: busy && !needsYou)
+            .accessibilityLabel(needsYou ? "Mac Assistant, waiting for your approval" : "Mac Assistant")
             .onChange(of: navigation.windowRequest) {
                 openWindow(id: "main")
                 NSApp.activate(ignoringOtherApps: true)

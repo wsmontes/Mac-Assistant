@@ -1,131 +1,190 @@
-import SwiftUI
+import AppKit
 import AssistantCore
+import SwiftUI
 
+/// The popover: ask, approve, jump into an app. Quick and quiet; the conversation lives in the main window.
 struct MenuBarView: View {
+    @Environment(AgentSession.self) private var agent
+    @Environment(Composer.self) private var composer
+    @Environment(ExtensionHost.self) private var extensions
     @Environment(JobQueue.self) private var queue
     @Environment(ConversationLibrary.self) private var library
     @Environment(Navigation.self) private var navigation
     @Environment(\.openWindow) private var openWindow
     @State private var isTargeted = false
+    @FocusState private var focused: Bool
+
+    private var apps: [ExtensionInfo] { extensions.extensions.filter(\.isValid) }
+    private var approvals: [AgentEntry] { agent.entries.filter { $0.kind == .permission && $0.resolution == .pending } }
+    private var lastTurn: ArraySlice<AgentEntry> {
+        guard let index = agent.entries.lastIndex(where: { $0.kind == .user }) else { return [] }
+        return agent.entries[index...]
+    }
+    private var answer: String? { lastTurn.last { $0.kind == .assistant }?.text }
+    private var stepCount: Int { lastTurn.filter { $0.kind == .tool }.count }
+    private var hasBackgroundWork: Bool { queue.isRunning || library.current != nil }
 
     var body: some View {
+        @Bindable var composer = composer
         VStack(spacing: 0) {
             header
-            dropZone
-            if !queue.jobs.isEmpty {
+            VStack(spacing: 8) {
+                AttachmentChips()
+                HStack(spacing: 8) {
+                    TextField("Ask anything…", text: $composer.text)
+                        .textFieldStyle(.plain).focused($focused).onSubmit { composer.send(to: agent) }
+                    if agent.isBusy {
+                        Button { agent.cancel() } label: { Image(systemName: "stop.circle.fill") }.buttonStyle(.borderless).help("Stop")
+                    } else {
+                        Button { composer.send(to: agent) } label: { Image(systemName: "arrow.up.circle.fill") }
+                            .buttonStyle(.borderless).disabled(!composer.canSend).help("Send")
+                            .foregroundStyle(composer.canSend ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
+                    }
+                }
+                .font(.title3)
+                .padding(.horizontal, 12).padding(.vertical, 9)
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            .padding(.horizontal, 16).padding(.bottom, 12)
+
+            if !approvals.isEmpty || answer != nil || (agent.isBusy && stepCount > 0) {
                 Divider()
-                recentJobs
+                live
+            }
+            if !apps.isEmpty {
+                Divider()
+                appsRow
+            }
+            if hasBackgroundWork {
+                Divider()
+                background
             }
             Divider()
             footer
         }
-        .frame(width: 340)
+        .frame(width: 360)
+        .overlay {
+            if isTargeted {
+                RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.accentColor, lineWidth: 2)
+                    .background(.regularMaterial.opacity(0.9), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay { Label("Drop to add to your message", systemImage: "paperclip").font(.headline).foregroundStyle(.tint) }
+                    .padding(6).allowsHitTesting(false)
+            }
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            composer.attach(urls)
+            return !urls.isEmpty
+        } isTargeted: { isTargeted = $0 }
+        .animation(.easeOut(duration: 0.15), value: isTargeted)
+        .onAppear { focused = true }
     }
+
+    // MARK: Sections
 
     private var header: some View {
         HStack(spacing: 10) {
-            Image(systemName: "waveform.circle.fill")
-                .font(.title)
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.tint)
+            IconTile(symbol: "sparkle", size: 32)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Mac Assistant").font(.headline)
-                Text(statusText).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                HStack(spacing: 5) {
+                    if agent.isBusy || hasBackgroundWork { ProgressView().controlSize(.mini) }
+                    Text(status).font(.caption).foregroundStyle(approvals.isEmpty ? Color.secondary : Color.orange).lineLimit(1)
+                }
             }
             Spacer()
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 14)
-        .padding(.bottom, 10)
+        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
     }
 
-    private var statusText: String {
-        if let chat = library.current {
-            return "Importing “\(chat.title)”…"
-        }
-        if let current = queue.current {
-            let waiting = queue.queuedCount
-            return waiting > 0 ? "Transcribing “\(current.title)” · \(waiting) waiting" : "Transcribing “\(current.title)”…"
-        }
-        return "Ready"
+    private var status: String {
+        if !approvals.isEmpty { return "Waiting for your approval" }
+        if agent.isBusy { return stepCount > 0 ? "Working · \(stepCount) step\(stepCount == 1 ? "" : "s")" : "Thinking…" }
+        if AppModel.companion.voice.isListening { return "Listening for “Hey Mac”" }
+        if let chat = library.current { return "Importing “\(chat.title)”…" }
+        if let job = queue.current { return "Transcribing “\(job.title)”…" }
+        return greeting()
     }
 
-    private var dropZone: some View {
-        VStack(spacing: 8) {
-            Image(systemName: isTargeted ? "arrow.down.circle.fill" : "arrow.down.doc")
-                .font(.system(size: 26, weight: .light))
-                .foregroundStyle(isTargeted ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                .contentTransition(.symbolEffect(.replace))
-            Text("Drop audio, video, a WhatsApp export or a folder")
-                .multilineTextAlignment(.center)
-                .font(.callout)
-            Button("Choose…") { AppModel.ingest(FilePicker.choose()) }
-                .controlSize(.small)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 18)
-        .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(isTargeted ? AnyShapeStyle(.tint.opacity(0.12)) : AnyShapeStyle(.quaternary.opacity(0.5)))
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(isTargeted ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), style: StrokeStyle(lineWidth: 1, dash: isTargeted ? [] : [5, 4]))
-        }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 14)
-        .animation(.easeOut(duration: 0.15), value: isTargeted)
-        .dropDestination(for: URL.self) { urls, _ in
-            AppModel.ingest(urls)
-            return !urls.isEmpty
-        } isTargeted: { isTargeted = $0 }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Drop zone for audio, video, WhatsApp exports and folders")
-    }
-
-    private var recentJobs: some View {
-        VStack(spacing: 0) {
-            ForEach(queue.jobs.prefix(4)) { job in
-                Button {
-                    navigation.selection = .job(job.id)
-                    showMainWindow()
-                } label: {
-                    JobRow(job: job)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 7)
-                        .contentShape(Rectangle())
+    private var live: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(approvals) { entry in
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("Needs your approval", systemImage: "hand.raised.fill").font(.caption.weight(.semibold)).foregroundStyle(.orange)
+                    Text(friendlyStep(entry.text)).font(.callout.monospaced()).lineLimit(4)
+                    HStack {
+                        ForEach(entry.options.filter { $0.kind == "allow_once" || $0.kind == "reject_once" }) { option in
+                            Button(option.kind == "allow_once" ? "Allow" : "Deny") { agent.answer(entry, option: option) }
+                                .buttonStyle(.bordered).tint(option.kind == "reject_once" ? .red : nil).controlSize(.small)
+                        }
+                    }
                 }
-                .buttonStyle(.plain)
+                .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                .background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            if let answer {
+                Text((try? AttributedString(markdown: answer, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(answer))
+                    .font(.callout).lineLimit(7).textSelection(.enabled)
+                Button("Continue in Mac Assistant") { show(.assistant) }.buttonStyle(.borderless).font(.caption).foregroundStyle(.tint)
+            }
+        }
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var appsRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Apps").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(apps.prefix(8)) { info in
+                        Button { extensions.openWindow(extensionID: info.id) } label: {
+                            VStack(spacing: 5) {
+                                IconTile(symbol: info.manifest?.icon ?? "square.grid.2x2", size: 38)
+                                Text(info.displayName).font(.caption).lineLimit(1).frame(width: 60)
+                            }
+                        }
+                        .buttonStyle(.plain).help(info.manifest?.description ?? info.displayName)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+    }
+
+    private var background: some View {
+        VStack(spacing: 0) {
+            if let chat = library.current {
+                Button { show(.conversation(chat.id)) } label: { ConversationRow(job: chat).padding(.horizontal, 16).padding(.vertical, 7).contentShape(Rectangle()) }.buttonStyle(.plain)
+            }
+            if let job = queue.current {
+                Button { show(.job(job.id)) } label: { JobRow(job: job).padding(.horizontal, 16).padding(.vertical, 7).contentShape(Rectangle()) }.buttonStyle(.plain)
             }
         }
         .padding(.vertical, 4)
     }
 
     private var footer: some View {
-        HStack(spacing: 4) {
-            Button("Open Mac Assistant", action: showMainWindow)
+        HStack(spacing: 6) {
+            Button("Open Mac Assistant") { show(.assistant) }
             Spacer()
             Button {
                 let on = !AppModel.companion.voice.isListening
                 try? AppModel.companion.config.set("voice.enabled", .bool(on))
                 AppModel.companion.voice.syncWithConfig()
             } label: { Image(systemName: AppModel.companion.voice.isListening ? "mic.fill" : "mic.slash") }
-                .help("Listen for the wake phrase")
+                .help(AppModel.companion.voice.isListening ? "Stop listening for the wake phrase" : "Listen for the wake phrase")
                 .accessibilityLabel("Toggle listening")
             SettingsLink { Image(systemName: "gearshape") }
-                .help("Settings")
-                .accessibilityLabel("Settings")
+                .help("Settings").accessibilityLabel("Settings")
                 .simultaneousGesture(TapGesture().onEnded { NSApp.activate(ignoringOtherApps: true) })
             Button { NSApp.terminate(nil) } label: { Image(systemName: "power") }
-                .help("Quit Mac Assistant")
-                .accessibilityLabel("Quit")
+                .help("Quit Mac Assistant").accessibilityLabel("Quit")
         }
         .buttonStyle(.borderless)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 16).padding(.vertical, 10)
     }
 
-    private func showMainWindow() {
+    private func show(_ item: SidebarItem) {
+        navigation.selection = item
         openWindow(id: "main")
         NSApp.activate(ignoringOtherApps: true)
     }

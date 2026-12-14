@@ -47,6 +47,8 @@ extension TranscriptionSettings {
 
 enum SidebarItem: Hashable {
     case assistant
+    case memory
+    case routines
     case installed(String)
     case job(UUID)
     case conversation(UUID)
@@ -54,7 +56,7 @@ enum SidebarItem: Hashable {
 
 @MainActor @Observable
 final class Navigation {
-    var selection: SidebarItem?
+    var selection: SidebarItem? = .assistant
     /// Bumped to ask the always-alive menu bar label to open the main window.
     var windowRequest = 0
 }
@@ -80,6 +82,7 @@ enum AppModel {
     }()
 
     static let navigation = Navigation()
+    static let composer = Composer()
 
     static let extensions: ExtensionHost = {
         _ = migrated

@@ -7,17 +7,21 @@ struct MainWindow: View {
     @Environment(Navigation.self) private var navigation
     @Environment(AgentSession.self) private var agent
     @Environment(ExtensionHost.self) private var extensions
+    @Environment(Composer.self) private var composer
+
+    private var pendingApprovals: Int { agent.entries.filter { $0.kind == .permission && $0.resolution == .pending }.count }
 
     var body: some View {
         @Bindable var navigation = navigation
         NavigationSplitView {
             List(selection: $navigation.selection) {
-                Label("Assistant", systemImage: "sparkles")
-                    .badge(agent.entries.filter { $0.kind == .permission && $0.resolution == .pending }.count)
+                Label("Assistant", systemImage: "sparkle")
+                    .badge(pendingApprovals)
                     .tag(SidebarItem.assistant)
                     .padding(.vertical, 2)
+
                 if !extensions.extensions.isEmpty {
-                    Section("Extensions") {
+                    Section("Apps") {
                         ForEach(extensions.extensions) { info in
                             ExtensionRow(info: info)
                                 .tag(SidebarItem.installed(info.id))
@@ -28,80 +32,71 @@ struct MainWindow: View {
                         }
                     }
                 }
-                if !library.conversations.isEmpty {
-                    Section("Conversations") {
+
+                Section("Mind") {
+                    Label("Memory", systemImage: "brain").tag(SidebarItem.memory).padding(.vertical, 2)
+                    Label("Routines", systemImage: "clock").tag(SidebarItem.routines).padding(.vertical, 2)
+                }
+
+                if !library.conversations.isEmpty || !queue.jobs.isEmpty {
+                    Section("Library") {
                         ForEach(library.conversations) { job in
                             ConversationRow(job: job)
                                 .tag(SidebarItem.conversation(job.id))
-                                .contextMenu {
-                                    Button("Remove", role: .destructive) { library.remove(job) }
-                                }
+                                .contextMenu { Button("Remove", role: .destructive) { library.remove(job) } }
                         }
-                    }
-                }
-                if !queue.jobs.isEmpty {
-                    Section("Transcriptions") {
                         ForEach(queue.jobs) { job in
                             JobRow(job: job)
                                 .tag(SidebarItem.job(job.id))
                                 .contextMenu {
-                                    Button("Remove", role: .destructive) { queue.remove(job) }
-                                        .disabled(job.state == .running)
+                                    Button("Remove", role: .destructive) { queue.remove(job) }.disabled(job.state == .running)
                                 }
                         }
                     }
                 }
             }
-            .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 360)
-            .overlay {
-
-            }
+            .listStyle(.sidebar)
+            .navigationSplitViewColumnWidth(min: 210, ideal: 240, max: 320)
         } detail: {
             detail
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button { AppModel.ingest(FilePicker.choose()) } label: {
-                    Label("Add", systemImage: "plus")
+                Button { composer.attach(FilePicker.choose()) ; navigation.selection = .assistant } label: {
+                    Label("Attach", systemImage: "paperclip")
                 }
-                .help("Add files, a WhatsApp export or a folder")
+                .help("Attach files or a folder to your next message")
             }
-            ToolbarItem {
-                Button { queue.clearFinished() } label: {
-                    Label("Clear Finished", systemImage: "trash")
+            if queue.jobs.contains(where: { $0.state != .queued && $0.state != .running }) {
+                ToolbarItem {
+                    Button { queue.clearFinished() } label: { Label("Clear Finished", systemImage: "trash") }
+                        .help("Remove finished transcriptions from the Library")
                 }
-                .help("Remove finished transcriptions from the list")
-                .disabled(!queue.jobs.contains { $0.state != .queued && $0.state != .running })
             }
         }
-        .frame(minWidth: 720, minHeight: 440)
+        .frame(minWidth: 780, minHeight: 500)
         .dropDestination(for: URL.self) { urls, _ in
-            AppModel.ingest(urls)
+            composer.attach(urls)
+            navigation.selection = .assistant
             return !urls.isEmpty
         }
     }
 
     @ViewBuilder
     private var detail: some View {
-        switch navigation.selection {
+        switch navigation.selection ?? .assistant {
         case .assistant:
             AssistantView()
+        case .memory:
+            MemoryView()
+        case .routines:
+            RoutinesView()
         case .installed(let id):
-            if let info = extensions.extensions.first(where: { $0.id == id }) { ExtensionDetailView(info: info) } else { placeholder }
+            if let info = extensions.extensions.first(where: { $0.id == id }) { ExtensionDetailView(info: info) } else { AssistantView() }
         case .conversation(let id):
-            if let job = library.conversations.first(where: { $0.id == id }) { ConversationView(job: job) } else { placeholder }
+            if let job = library.conversations.first(where: { $0.id == id }) { ConversationView(job: job) } else { AssistantView() }
         case .job(let id):
-            if let job = queue.jobs.first(where: { $0.id == id }) { TranscriptView(job: job) } else { placeholder }
-        case nil:
-            placeholder
-        }
-    }
-
-    private var placeholder: some View {
-        ContentUnavailableView {
-            Label("Select an Item", systemImage: "text.alignleft")
-        } description: {
-            Text("Press ⌘O or drop files to start.")
+            if let job = queue.jobs.first(where: { $0.id == id }) { TranscriptView(job: job) } else { AssistantView() }
         }
     }
 }

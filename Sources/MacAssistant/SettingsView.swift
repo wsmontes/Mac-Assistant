@@ -8,12 +8,12 @@ struct SettingsView: View {
         TabView {
             GeneralSettings()
                 .tabItem { Label("General", systemImage: "gearshape") }
-            TranscriptionSettingsView()
-                .tabItem { Label("Transcription", systemImage: "waveform") }
             AISettingsView()
-                .tabItem { Label("AI", systemImage: "sparkles") }
+                .tabItem { Label("Assistant", systemImage: "sparkle") }
             CompanionSettingsView()
                 .tabItem { Label("Voice", systemImage: "mic") }
+            TranscriptionSettingsView()
+                .tabItem { Label("Transcription", systemImage: "waveform") }
         }
         .frame(width: 520, height: 520)
     }
@@ -73,7 +73,7 @@ private struct TranscriptionSettingsView: View {
                     ForEach(EngineID.allCases.filter(\.isAvailable)) { Text($0.displayName).tag($0.rawValue) }
                 }
                 if engine == .api {
-                    Text("Set the address and key in the AI tab.").font(.callout).foregroundStyle(.secondary)
+                    Text("Set the address and key in the Assistant tab.").font(.callout).foregroundStyle(.secondary)
                 }
                 if engine == .whisper {
                     Picker("Model", selection: $modelRaw) {
