@@ -9,6 +9,7 @@ enum DefaultsKey {
     static let language = "language"
     static let showInDock = "showInDock"
     static let notify = "notifyWhenFinished"
+    static let quickPanel = "quickPanelEnabled"
     static let agentMode = "agentMode"
     static let agentInstructions = "agentInstructions"
     static let agentFolder = "agentWorkFolder"
@@ -46,6 +47,7 @@ extension TranscriptionSettings {
 
 enum SidebarItem: Hashable {
     case assistant
+    case installed(String)
     case job(UUID)
     case conversation(UUID)
 }
@@ -78,6 +80,31 @@ enum AppModel {
     }()
 
     static let navigation = Navigation()
+
+    static let extensions: ExtensionHost = {
+        _ = migrated
+        let host = ExtensionHost()
+        host.start()
+        return host
+    }()
+
+    /// Handles `macassistant://` links, which is how the tool server and other apps ask this app to do things.
+    static func handle(_ url: URL) {
+        guard url.scheme == "macassistant" else { return }
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
+        switch url.host {
+        case "open-window":
+            guard let id = value("extension") else { return }
+            if let problem = extensions.openWindow(extensionID: id, windowID: value("window")) {
+                Notifier.post(id: UUID(), heading: "Could not open the window", body: problem)
+            }
+        case "show":
+            navigation.windowRequest += 1
+        default:
+            break
+        }
+    }
 
     static let agent: AgentSession = {
         _ = migrated

@@ -8,17 +8,18 @@ struct MacAssistantApp: App {
     @State private var library = AppModel.library
     @State private var navigation = AppModel.navigation
     @State private var agent = AppModel.agent
+    @State private var extensions = AppModel.extensions
 
     var body: some Scene {
         MenuBarExtra {
-            MenuBarView().environment(queue).environment(library).environment(navigation).environment(agent)
+            MenuBarView().environment(queue).environment(library).environment(navigation).environment(agent).environment(extensions)
         } label: {
             MenuBarIcon(isActive: queue.isRunning || library.current != nil, navigation: navigation)
         }
         .menuBarExtraStyle(.window)
 
         Window("Mac Assistant", id: "main") {
-            MainWindow().environment(queue).environment(library).environment(navigation).environment(agent)
+            MainWindow().environment(queue).environment(library).environment(navigation).environment(agent).environment(extensions)
         }
         .defaultSize(width: 820, height: 520)
         .launchedHidden()
@@ -39,11 +40,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         applyDockPolicy()
         Notifier.requestAuthorization()
+        Task { @MainActor in
+            _ = AppModel.extensions
+            QuickPanelController.shared.isEnabled = UserDefaults.standard.object(forKey: DefaultsKey.quickPanel) as? Bool ?? true
+        }
     }
 
     /// Files opened from Finder ("Open With", drop on the app icon) go straight to the queue.
     func application(_ application: NSApplication, open urls: [URL]) {
-        Task { @MainActor in AppModel.ingest(urls) }
+        Task { @MainActor in
+            AppModel.ingest(urls.filter(\.isFileURL))
+            urls.filter { !$0.isFileURL }.forEach(AppModel.handle)
+        }
     }
 
     func applyDockPolicy() {

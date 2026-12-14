@@ -54,6 +54,43 @@ let tools: [JSONValue] = [
      "annotations": ["readOnlyHint": false, "destructiveHint": false]],
 ]
 
+let extensions = ExtensionStore()
+let extensionTools: [JSONValue] = [
+    ["name": "extension_docs",
+     "description": "Read this first when asked to build or change an app feature, window or tool. Returns the guide to Mac Assistant extensions: manifest format, window sandbox, the assistant JavaScript API, tools and workflow.",
+     "inputSchema": schema([:], required: []),
+     "annotations": ["readOnlyHint": true, "destructiveHint": false]],
+    ["name": "extension_create",
+     "description": "Create a new extension with a working starter window. Then edit its files, validate it and open it.",
+     "inputSchema": schema(["id": prop("string", "Lowercase letters, digits and hyphens, for example notes-board."), "name": prop("string", "Name shown to the user."),
+                            "description": prop("string", "One sentence about what it does.")], required: ["id", "name", "description"]),
+     "annotations": ["readOnlyHint": false, "destructiveHint": false]],
+    ["name": "extension_list",
+     "description": "List installed extensions with their windows, tools and any problems.",
+     "inputSchema": schema([:], required: []),
+     "annotations": ["readOnlyHint": true, "destructiveHint": false]],
+    ["name": "extension_validate",
+     "description": "Check an extension's manifest and files. Returns every problem, each with a JSON pointer.",
+     "inputSchema": schema(["id": prop("string", "Extension id.")], required: ["id"]),
+     "annotations": ["readOnlyHint": true, "destructiveHint": false]],
+    ["name": "extension_open_window",
+     "description": "Show an extension's window to the user. The window reloads by itself whenever its files change.",
+     "inputSchema": schema(["id": prop("string", "Extension id."), "window": prop("string", "Window id. Default: the first window.")], required: ["id"]),
+     "annotations": ["readOnlyHint": false, "destructiveHint": false]],
+    ["name": "extension_run_tool",
+     "description": "Run one of an extension's tools with a JSON input and return its JSON output.",
+     "inputSchema": schema(["id": prop("string", "Extension id."), "tool": prop("string", "Tool name."), "input": ["type": "object", "description": "JSON input for the tool."]], required: ["id", "tool"]),
+     "annotations": ["readOnlyHint": false, "destructiveHint": false]],
+    ["name": "extension_history",
+     "description": "List saved versions of an extension, newest first. Every change is recorded automatically.",
+     "inputSchema": schema(["id": prop("string", "Extension id."), "limit": prop("integer", "Default 20.")], required: ["id"]),
+     "annotations": ["readOnlyHint": true, "destructiveHint": false]],
+    ["name": "extension_revert",
+     "description": "Restore an extension to an earlier version from extension_history. The current state is saved first, so this can be undone.",
+     "inputSchema": schema(["id": prop("string", "Extension id."), "version": prop("string", "Version hash from extension_history.")], required: ["id", "version"]),
+     "annotations": ["readOnlyHint": false, "destructiveHint": false]],
+]
+
 // MARK: Helpers
 
 struct ToolFailure: Error { var message: String }
@@ -197,6 +234,56 @@ func runTool(_ name: String, _ args: JSONValue, progressToken: JSONValue?) async
                 "transcriptionFailures": .object(failures.mapValues { .string($0) }),
                 "filesWritten": .array(written), "skippedBecauseTheyExist": .array(skipped)]
 
+    case "extension_docs":
+        try extensions.bootstrap()
+        return ["guideFile": .string(extensions.docsFile.path), "schemaFile": .string(extensions.schemaFile.path),
+                "extensionsFolder": .string(extensions.root.path), "guide": .string(ExtensionDocs.guide)]
+
+    case "extension_create":
+        guard let id = args["id"]?.string, let title = args["name"]?.string else { throw ToolFailure(message: "Missing id or name.") }
+        let dir = try extensions.create(id: id, name: title, description: args["description"]?.string ?? "")
+        return ["directory": .string(dir.path), "files": ["manifest.json", "index.html"],
+                "next": "Edit the files, run extension_validate, then extension_open_window."]
+
+    case "extension_list":
+        return .array(extensions.list().map { info in
+            ["id": .string(info.id), "name": .string(info.displayName), "valid": .bool(info.isValid),
+             "problems": .array(info.problems.map { .string($0) }),
+             "windows": .array((info.manifest?.windows ?? []).map { .string($0.id) }),
+             "tools": .array((info.manifest?.tools ?? []).map { .string($0.name) })]
+        })
+
+    case "extension_validate":
+        let info = try extensions.info(id: args["id"]?.string ?? "")
+        return ["valid": .bool(info.isValid), "problems": .array(info.problems.map { .string($0) })]
+
+    case "extension_open_window":
+        let info = try extensions.info(id: args["id"]?.string ?? "")
+        guard info.isValid, let manifest = info.manifest else { throw ToolFailure(message: "Fix these first: " + info.problems.joined(separator: " ")) }
+        guard let window = args["window"]?.string ?? manifest.windows?.first?.id else { throw ToolFailure(message: "\(info.id) has no windows.") }
+        guard manifest.windows?.contains(where: { $0.id == window }) == true else { throw ToolFailure(message: "\(info.id) has no window \"\(window)\".") }
+        var components = URLComponents()
+        components.scheme = "macassistant"
+        components.host = "open-window"
+        components.queryItems = [URLQueryItem(name: "extension", value: info.id), URLQueryItem(name: "window", value: window)]
+        let open = Process()
+        open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        open.arguments = [components.string ?? ""]
+        try open.run(); open.waitUntilExit()
+        guard open.terminationStatus == 0 else { throw ToolFailure(message: "Mac Assistant could not be reached.") }
+        return ["requested": true, "extension": .string(info.id), "window": .string(window)]
+
+    case "extension_run_tool":
+        return try await extensions.runTool(extension: args["id"]?.string ?? "", tool: args["tool"]?.string ?? "", input: args["input"] ?? [:])
+
+    case "extension_history":
+        let entries = try extensions.history(id: args["id"]?.string ?? "", limit: args["limit"]?.int ?? 20)
+        return .array(entries.map { ["version": .string($0.hash), "date": .string($0.date), "change": .string($0.message)] })
+
+    case "extension_revert":
+        try extensions.revert(id: args["id"]?.string ?? "", to: args["version"]?.string ?? "")
+        return ["reverted": true]
+
     default:
         throw ToolFailure(message: "Unknown tool: \(name)")
     }
@@ -221,7 +308,7 @@ while let line = readLine(strippingNewline: true) {
     case "ping":
         reply([:])
     case "tools/list":
-        reply(["tools": .array(tools)])
+        reply(["tools": .array(tools + extensionTools)])
     case "tools/call":
         let name = params["name"]?.string ?? ""
         do {

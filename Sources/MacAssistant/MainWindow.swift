@@ -6,6 +6,7 @@ struct MainWindow: View {
     @Environment(ConversationLibrary.self) private var library
     @Environment(Navigation.self) private var navigation
     @Environment(AgentSession.self) private var agent
+    @Environment(ExtensionHost.self) private var extensions
 
     var body: some View {
         @Bindable var navigation = navigation
@@ -15,6 +16,18 @@ struct MainWindow: View {
                     .badge(agent.entries.filter { $0.kind == .permission && $0.resolution == .pending }.count)
                     .tag(SidebarItem.assistant)
                     .padding(.vertical, 2)
+                if !extensions.extensions.isEmpty {
+                    Section("Extensions") {
+                        ForEach(extensions.extensions) { info in
+                            ExtensionRow(info: info)
+                                .tag(SidebarItem.installed(info.id))
+                                .contextMenu {
+                                    if info.isValid { Button("Open Window") { extensions.openWindow(extensionID: info.id) } }
+                                    Button("Show in Finder") { extensions.revealInFinder(info) }
+                                }
+                        }
+                    }
+                }
                 if !library.conversations.isEmpty {
                     Section("Conversations") {
                         ForEach(library.conversations) { job in
@@ -73,6 +86,8 @@ struct MainWindow: View {
         switch navigation.selection {
         case .assistant:
             AssistantView()
+        case .installed(let id):
+            if let info = extensions.extensions.first(where: { $0.id == id }) { ExtensionDetailView(info: info) } else { placeholder }
         case .conversation(let id):
             if let job = library.conversations.first(where: { $0.id == id }) { ConversationView(job: job) } else { placeholder }
         case .job(let id):
@@ -196,5 +211,29 @@ struct TranscriptView: View {
         panel.nameFieldStringValue = "\(job.title).\(format.fileExtension)"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         try? format.render(job.segments).write(to: url, atomically: true, encoding: .utf8)
+    }
+}
+
+struct ExtensionRow: View {
+    let info: ExtensionInfo
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: info.isValid ? (info.manifest?.icon ?? "square.grid.2x2") : "exclamationmark.triangle.fill")
+                .foregroundStyle(info.isValid ? AnyShapeStyle(.tint) : AnyShapeStyle(.orange)).frame(width: 18)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(info.displayName).lineLimit(1)
+                Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private var subtitle: String {
+        guard let m = info.manifest else { return "Needs fixes" }
+        var parts: [String] = []
+        if let w = m.windows?.count, w > 0 { parts.append(w == 1 ? "1 window" : "\(w) windows") }
+        if let t = m.tools?.count, t > 0 { parts.append(t == 1 ? "1 tool" : "\(t) tools") }
+        return parts.isEmpty ? "Extension" : parts.joined(separator: " · ")
     }
 }

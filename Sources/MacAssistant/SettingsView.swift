@@ -20,6 +20,7 @@ struct SettingsView: View {
 private struct GeneralSettings: View {
     @AppStorage(DefaultsKey.showInDock) private var showInDock = false
     @AppStorage(DefaultsKey.notify) private var notify = true
+    @AppStorage(DefaultsKey.quickPanel) private var quickPanel = true
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
@@ -34,7 +35,13 @@ private struct GeneralSettings: View {
                 Text("Mac Assistant always stays available in the menu bar.")
             }
             Section {
-                Toggle("Notify when a transcription finishes", isOn: $notify)
+                Toggle("Quick ask with ⌥Space", isOn: $quickPanel)
+                    .onChange(of: quickPanel) { _, on in QuickPanelController.shared.isEnabled = on }
+            } footer: {
+                Text("Opens a small panel from any app. Turn this off if another app uses the same shortcut.")
+            }
+            Section {
+                Toggle("Notify when something finishes", isOn: $notify)
             }
         }
         .formStyle(.grouped)
