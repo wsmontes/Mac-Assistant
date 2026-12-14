@@ -6,6 +6,16 @@ Offline transcription for macOS. Drop in any audio or video file and get a trans
 
 Whisper Mac lives in the menu bar. Click the waveform icon, drop audio or video onto the popover (or use Choose File…), and a notification appears when the transcript is ready. Open the main window to read, copy or export `.txt`, `.srt` and `.vtt`. Files sent with Finder's "Open With" go straight to the queue. Settings (⌘,) cover launch at login, Dock visibility, engine, model and language.
 
+## Assistant
+
+The Assistant tab runs [OMP](https://github.com/can1357/oh-my-pi) over the Agent Client Protocol and gives it Whisper Mac's own tools through an MCP server (`whispermac-mcp`, bundled in the app): inspect and export WhatsApp chats, scan folders, transcribe files and folders. Every action the agent takes passes through an approval policy:
+
+- **Ask Each Time**: actions that change something wait for you.
+- **Guided**: your rules in plain language, plus a work folder and "never delete or overwrite", checked on every action.
+- **Free**: nothing asks, and the agent is told to say what it will do before anything irreversible.
+
+Provider keys (OpenAI, Anthropic, DeepSeek) are stored in the macOS Keychain and handed to OMP only while it runs. Cloud transcription uses any server with OpenAI's `/audio/transcriptions` endpoint.
+
 ## Adding another engine (AI)
 
 Conform to `TranscriptionEngine` in `Sources/WhisperMacCore/TranscriptionEngine.swift`, then add a case to `EngineID` and `Engines.make`. The queue, UI and exports need no changes.

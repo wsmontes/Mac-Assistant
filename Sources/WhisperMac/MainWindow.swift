@@ -5,11 +5,16 @@ struct MainWindow: View {
     @Environment(JobQueue.self) private var queue
     @Environment(ConversationLibrary.self) private var library
     @Environment(Navigation.self) private var navigation
+    @Environment(AgentSession.self) private var agent
 
     var body: some View {
         @Bindable var navigation = navigation
         NavigationSplitView {
             List(selection: $navigation.selection) {
+                Label("Assistant", systemImage: "sparkles")
+                    .badge(agent.entries.filter { $0.kind == .permission && $0.resolution == .pending }.count)
+                    .tag(SidebarItem.assistant)
+                    .padding(.vertical, 2)
                 if !library.conversations.isEmpty {
                     Section("Conversations") {
                         ForEach(library.conversations) { job in
@@ -36,13 +41,7 @@ struct MainWindow: View {
             }
             .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 360)
             .overlay {
-                if library.conversations.isEmpty && queue.jobs.isEmpty {
-                    ContentUnavailableView {
-                        Label("Nothing Yet", systemImage: "waveform")
-                    } description: {
-                        Text("Drop audio, video, a WhatsApp export or a folder.")
-                    }
-                }
+
             }
         } detail: {
             detail
@@ -72,6 +71,8 @@ struct MainWindow: View {
     @ViewBuilder
     private var detail: some View {
         switch navigation.selection {
+        case .assistant:
+            AssistantView()
         case .conversation(let id):
             if let job = library.conversations.first(where: { $0.id == id }) { ConversationView(job: job) } else { placeholder }
         case .job(let id):

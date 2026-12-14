@@ -11,9 +11,11 @@ APP="$DIST/$APP_NAME.app"
 swift build -c release --arch arm64
 BIN_DIR="$(swift build -c release --arch arm64 --show-bin-path)"
 
-rm -rf "$DIST"
+# Remove only our own outputs: Finder may have dist/ open and keeps recreating .DS_Store inside it.
+rm -rf "$APP" "$DIST"/*.dmg
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/$APP_NAME" "$APP/Contents/MacOS/$APP_NAME"
+cp "$BIN_DIR/whispermac-mcp" "$APP/Contents/MacOS/whispermac-mcp"
 
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 

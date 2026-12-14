@@ -30,13 +30,14 @@ public struct WhisperEngine: TranscriptionEngine {
 }
 
 public enum EngineID: String, CaseIterable, Identifiable, Sendable {
-    case apple, whisper
+    case apple, whisper, api
 
     public var id: String { rawValue }
     public var displayName: String {
         switch self {
         case .apple: "Apple (built-in)"
-        case .whisper: "Whisper"
+        case .whisper: "Whisper (on this Mac)"
+        case .api: "Cloud API"
         }
     }
     public var isAvailable: Bool {
@@ -67,11 +68,14 @@ public struct TranscriptionSettings: Equatable, Sendable {
     public var engine: EngineID
     public var model: WhisperModel
     public var language: String
+    /// Used only by the Cloud API engine.
+    public var api: APIConfig?
 
-    public init(engine: EngineID, model: WhisperModel, language: String) {
+    public init(engine: EngineID, model: WhisperModel, language: String, api: APIConfig? = nil) {
         self.engine = engine
         self.model = model
         self.language = language
+        self.api = api
     }
 
     /// `nil` means auto-detect.
@@ -83,6 +87,51 @@ public enum Engines {
         switch settings.engine {
         case .apple: AppleEngine()
         case .whisper: WhisperEngine(model: settings.model)
+        case .api:
+            if let api = settings.api { APITranscriptionEngine(config: api) }
+            else { UnavailableEngine(message: "Set up the Cloud API in Settings first.") }
         }
+    }
+}
+
+struct UnavailableEngine: TranscriptionEngine {
+    let message: String
+    var displayName: String { "Unavailable" }
+    func transcribe(fileURL: URL, language: String?) async throws -> [Segment] {
+        throw APITranscriptionError.message(message)
+    }
+}
+
+// MARK: Passing the chosen settings to the tool server
+
+extension TranscriptionSettings {
+    /// The tool server runs as a separate process, so settings travel as environment variables.
+    public var environment: [String: String] {
+        var env = [
+            "WHISPERMAC_ENGINE": engine.rawValue,
+            "WHISPERMAC_MODEL": model.rawValue,
+            "WHISPERMAC_LANGUAGE": language,
+        ]
+        if let api {
+            env["WHISPERMAC_API_BASE_URL"] = api.baseURL.absoluteString
+            env["WHISPERMAC_API_MODEL"] = api.model
+            env["WHISPERMAC_API_KEY"] = api.apiKey
+        }
+        return env
+    }
+
+    public init(environment env: [String: String]) {
+        var api: APIConfig?
+        if let base = env["WHISPERMAC_API_BASE_URL"].flatMap(URL.init(string:)), let model = env["WHISPERMAC_API_MODEL"], let key = env["WHISPERMAC_API_KEY"] {
+            api = APIConfig(baseURL: base, model: model, apiKey: key)
+        }
+        var engine = EngineID(rawValue: env["WHISPERMAC_ENGINE"] ?? "") ?? .apple
+        if !engine.isAvailable { engine = .whisper }
+        self.init(
+            engine: engine,
+            model: WhisperModel(rawValue: env["WHISPERMAC_MODEL"] ?? "") ?? .base,
+            language: env["WHISPERMAC_LANGUAGE"] ?? TranscriptionLanguage.auto,
+            api: api
+        )
     }
 }

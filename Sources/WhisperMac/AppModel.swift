@@ -9,6 +9,16 @@ enum DefaultsKey {
     static let language = "language"
     static let showInDock = "showInDock"
     static let notify = "notifyWhenFinished"
+    static let agentMode = "agentMode"
+    static let agentInstructions = "agentInstructions"
+    static let agentFolder = "agentWorkFolder"
+    static let agentNeverDelete = "agentNeverDelete"
+    static let agentAutoReads = "agentAutoReads"
+    static let agentModel = "agentModel"
+    static let ompPath = "ompPath"
+    static let apiBaseURL = "apiBaseURL"
+    static let apiModel = "apiModel"
+    static let apiUseOpenAIKey = "apiUseOpenAIKey"
 }
 
 extension TranscriptionSettings {
@@ -19,12 +29,23 @@ extension TranscriptionSettings {
         return TranscriptionSettings(
             engine: engine,
             model: WhisperModel(rawValue: d.string(forKey: DefaultsKey.model) ?? "") ?? .base,
-            language: d.string(forKey: DefaultsKey.language) ?? TranscriptionLanguage.auto
+            language: d.string(forKey: DefaultsKey.language) ?? TranscriptionLanguage.auto,
+            api: apiConfig()
         )
+    }
+
+    /// The Cloud API setup, or nil until an address, model and key are all present.
+    static func apiConfig() -> APIConfig? {
+        let d = UserDefaults.standard
+        let useOpenAI = d.object(forKey: DefaultsKey.apiUseOpenAIKey) as? Bool ?? true
+        guard let key = KeychainStore.read(useOpenAI ? .openai : .transcription),
+              let base = URL(string: d.string(forKey: DefaultsKey.apiBaseURL) ?? APIConfig.defaultBaseURL.absoluteString) else { return nil }
+        return APIConfig(baseURL: base, model: d.string(forKey: DefaultsKey.apiModel) ?? APIConfig.knownModels[0], apiKey: key)
     }
 }
 
 enum SidebarItem: Hashable {
+    case assistant
     case job(UUID)
     case conversation(UUID)
 }
@@ -52,6 +73,16 @@ enum AppModel {
     }()
 
     static let navigation = Navigation()
+
+    static let agent: AgentSession = {
+        let session = AgentSession(policy: AgentSettings.policy(), configProvider: AgentSettings.launchConfig)
+        session.onNeedsAttention = {
+            navigation.selection = .assistant
+            navigation.windowRequest += 1
+            Notifier.post(id: UUID(), heading: "Assistant needs approval", body: "Open Whisper Mac to review the action.")
+        }
+        return session
+    }()
 
     /// Accepts anything the user drops or chooses: media files, WhatsApp exports (folder or .zip)
     /// and folders holding any mix of those, at any depth.
@@ -101,7 +132,7 @@ enum Notifier {
         }
     }
 
-    private static func post(id: UUID, heading: String, body: String) {
+    static func post(id: UUID, heading: String, body: String) {
         guard available, UserDefaults.standard.object(forKey: DefaultsKey.notify) as? Bool ?? true else { return }
         let content = UNMutableNotificationContent()
         content.title = heading

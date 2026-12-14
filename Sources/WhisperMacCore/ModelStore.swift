@@ -10,8 +10,12 @@ public enum ModelStore {
     static let modelRepoPath = "models/argmaxinc/whisperkit-coreml"
 
     /// `WhisperMac.app/Contents/Resources/Models`
+    /// Helper tools inside the app cannot rely on `Bundle.main`, so the app passes the path in `WHISPERMAC_BUNDLED_MODELS`.
     public static var bundledRoot: URL? {
-        Bundle.main.resourceURL?.appendingPathComponent("Models", isDirectory: true)
+        if let path = ProcessInfo.processInfo.environment["WHISPERMAC_BUNDLED_MODELS"], !path.isEmpty {
+            return URL(fileURLWithPath: path, isDirectory: true)
+        }
+        return Bundle.main.resourceURL?.appendingPathComponent("Models", isDirectory: true)
     }
 
     /// `~/Library/Application Support/WhisperMac/Models`, or the folder in `WHISPERMAC_MODELS_DIR`.

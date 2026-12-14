@@ -7,17 +7,18 @@ struct WhisperMacApp: App {
     @State private var queue = AppModel.queue
     @State private var library = AppModel.library
     @State private var navigation = AppModel.navigation
+    @State private var agent = AppModel.agent
 
     var body: some Scene {
         MenuBarExtra {
-            MenuBarView().environment(queue).environment(library).environment(navigation)
+            MenuBarView().environment(queue).environment(library).environment(navigation).environment(agent)
         } label: {
             MenuBarIcon(isActive: queue.isRunning || library.current != nil, navigation: navigation)
         }
         .menuBarExtraStyle(.window)
 
         Window("Whisper Mac", id: "main") {
-            MainWindow().environment(queue).environment(library).environment(navigation)
+            MainWindow().environment(queue).environment(library).environment(navigation).environment(agent)
         }
         .defaultSize(width: 820, height: 520)
         .launchedHidden()
@@ -29,7 +30,7 @@ struct WhisperMacApp: App {
         }
 
         Settings {
-            SettingsView()
+            SettingsView().environment(agent)
         }
     }
 }

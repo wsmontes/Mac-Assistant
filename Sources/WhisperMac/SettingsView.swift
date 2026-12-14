@@ -10,8 +10,10 @@ struct SettingsView: View {
                 .tabItem { Label("General", systemImage: "gearshape") }
             TranscriptionSettingsView()
                 .tabItem { Label("Transcription", systemImage: "waveform") }
+            AISettingsView()
+                .tabItem { Label("AI", systemImage: "sparkles") }
         }
-        .frame(width: 460, height: 320)
+        .frame(width: 520, height: 520)
     }
 }
 
@@ -61,6 +63,9 @@ private struct TranscriptionSettingsView: View {
                 Picker("Engine", selection: $engineRaw) {
                     ForEach(EngineID.allCases.filter(\.isAvailable)) { Text($0.displayName).tag($0.rawValue) }
                 }
+                if engine == .api {
+                    Text("Set the address and key in the AI tab.").font(.callout).foregroundStyle(.secondary)
+                }
                 if engine == .whisper {
                     Picker("Model", selection: $modelRaw) {
                         ForEach(WhisperModel.allCases) { Text($0.menuName).tag($0.rawValue) }
@@ -89,6 +94,6 @@ private struct TranscriptionSettingsView: View {
     private var footer: String {
         engine == .apple
             ? "Apple’s on-device engine has no automatic language detection. Auto-detect uses your system language."
-            : "Whisper detects the language automatically."
+            : (engine == .api ? "The audio is uploaded to the address you configured." : "Whisper detects the language automatically.")
     }
 }
