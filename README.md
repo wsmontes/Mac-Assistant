@@ -1,14 +1,14 @@
-# whisper-mac
+# mac-assistant
 
 Offline transcription for macOS. Drop in any audio or video file and get a transcript (`.txt`) or subtitles (`.srt`, `.vtt`). Native SwiftUI app built on [WhisperKit](https://github.com/argmaxinc/WhisperKit), which runs Whisper on the Apple Neural Engine and GPU.
 
 ## Using it
 
-Whisper Mac lives in the menu bar. Click the waveform icon, drop audio or video onto the popover (or use Choose File…), and a notification appears when the transcript is ready. Open the main window to read, copy or export `.txt`, `.srt` and `.vtt`. Files sent with Finder's "Open With" go straight to the queue. Settings (⌘,) cover launch at login, Dock visibility, engine, model and language.
+Mac Assistant lives in the menu bar. Click the waveform icon, drop audio or video onto the popover (or use Choose File…), and a notification appears when the transcript is ready. Open the main window to read, copy or export `.txt`, `.srt` and `.vtt`. Files sent with Finder's "Open With" go straight to the queue. Settings (⌘,) cover launch at login, Dock visibility, engine, model and language.
 
 ## Assistant
 
-The Assistant tab runs [OMP](https://github.com/can1357/oh-my-pi) over the Agent Client Protocol and gives it Whisper Mac's own tools through an MCP server (`whispermac-mcp`, bundled in the app): inspect and export WhatsApp chats, scan folders, transcribe files and folders. Every action the agent takes passes through an approval policy:
+The Assistant tab runs [OMP](https://github.com/can1357/oh-my-pi) over the Agent Client Protocol and gives it Mac Assistant's own tools through an MCP server (`assistant-mcp`, bundled in the app): inspect and export WhatsApp chats, scan folders, transcribe files and folders. Every action the agent takes passes through an approval policy:
 
 - **Ask Each Time**: actions that change something wait for you.
 - **Guided**: your rules in plain language, plus a work folder and "never delete or overwrite", checked on every action.
@@ -18,7 +18,7 @@ Provider keys (OpenAI, Anthropic, DeepSeek) are stored in the macOS Keychain and
 
 ## Adding another engine (AI)
 
-Conform to `TranscriptionEngine` in `Sources/WhisperMacCore/TranscriptionEngine.swift`, then add a case to `EngineID` and `Engines.make`. The queue, UI and exports need no changes.
+Conform to `TranscriptionEngine` in `Sources/AssistantCore/TranscriptionEngine.swift`, then add a case to `EngineID` and `Engines.make`. The queue, UI and exports need no changes.
 
 ## Engines
 
@@ -33,8 +33,8 @@ Conform to `TranscriptionEngine` in `Sources/WhisperMacCore/TranscriptionEngine.
 ## Run
 
 ```sh
-swift run WhisperMac            # development
-./scripts/package.sh            # builds dist/WhisperMac.app and a .dmg, with models bundled
+swift run MacAssistant            # development
+./scripts/package.sh            # builds dist/MacAssistant.app and a .dmg, with models bundled
 MODELS="" ./scripts/package.sh  # small build that downloads models on demand
 ```
 

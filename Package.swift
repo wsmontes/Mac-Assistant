@@ -2,24 +2,24 @@
 import PackageDescription
 
 let package = Package(
-    name: "WhisperMac",
+    name: "MacAssistant",
     platforms: [.macOS(.v14)],
     products: [
-        .executable(name: "WhisperMac", targets: ["WhisperMac"]),
-        .executable(name: "whispermac-mcp", targets: ["whispermac-mcp"]),
-        .library(name: "WhisperMacCore", targets: ["WhisperMacCore"]),
+        .executable(name: "MacAssistant", targets: ["MacAssistant"]),
+        .executable(name: "assistant-mcp", targets: ["assistant-mcp"]),
+        .library(name: "AssistantCore", targets: ["AssistantCore"]),
     ],
     dependencies: [
         .package(url: "https://github.com/argmaxinc/WhisperKit.git", from: "0.18.0"),
     ],
     targets: [
         .target(
-            name: "WhisperMacCore",
+            name: "AssistantCore",
             dependencies: [.product(name: "WhisperKit", package: "WhisperKit")]
         ),
-        .executableTarget(name: "WhisperMac", dependencies: ["WhisperMacCore"]),
+        .executableTarget(name: "MacAssistant", dependencies: ["AssistantCore"]),
         // Tool server the assistant (OMP) talks to over MCP. Runs as its own process, inside the app bundle.
-        .executableTarget(name: "whispermac-mcp", dependencies: ["WhisperMacCore"], path: "Sources/WhisperMacMCP"),
-        .testTarget(name: "WhisperMacCoreTests", dependencies: ["WhisperMacCore"]),
+        .executableTarget(name: "assistant-mcp", dependencies: ["AssistantCore"], path: "Sources/AssistantMCP"),
+        .testTarget(name: "AssistantCoreTests", dependencies: ["AssistantCore"]),
     ]
 )

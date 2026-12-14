@@ -1,9 +1,9 @@
 #!/bin/bash
-# Builds a release WhisperMac.app and a .dmg in dist/. Ad-hoc signed, for local testing.
+# Builds a release MacAssistant.app and a .dmg in dist/. Ad-hoc signed, for local testing.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP_NAME="WhisperMac"
+APP_NAME="MacAssistant"
 VERSION="${VERSION:-0.1.0}"
 DIST="dist"
 APP="$DIST/$APP_NAME.app"
@@ -15,7 +15,7 @@ BIN_DIR="$(swift build -c release --arch arm64 --show-bin-path)"
 rm -rf "$APP" "$DIST"/*.dmg
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/$APP_NAME" "$APP/Contents/MacOS/$APP_NAME"
-cp "$BIN_DIR/whispermac-mcp" "$APP/Contents/MacOS/whispermac-mcp"
+cp "$BIN_DIR/assistant-mcp" "$APP/Contents/MacOS/assistant-mcp"
 
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
@@ -30,8 +30,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
   <key>CFBundleName</key><string>$APP_NAME</string>
-  <key>CFBundleDisplayName</key><string>Whisper Mac</string>
-  <key>CFBundleIdentifier</key><string>com.wsmontes.whisper-mac</string>
+  <key>CFBundleDisplayName</key><string>Mac Assistant</string>
+  <key>CFBundleIdentifier</key><string>com.wsmontes.mac-assistant</string>
   <key>CFBundleExecutable</key><string>$APP_NAME</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
