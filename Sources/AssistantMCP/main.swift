@@ -4,6 +4,8 @@ import AssistantCore
 // MCP (Model Context Protocol) server over stdio. Exposes Mac Assistant's abilities to an agent.
 // stdout carries protocol messages only; diagnostics go to stderr.
 
+if CommandLine.arguments.contains("--bridge") { BridgeProxy.run() }
+
 let settings = TranscriptionSettings(environment: ProcessInfo.processInfo.environment)
 let version = "0.1.0"
 

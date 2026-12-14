@@ -139,7 +139,7 @@ struct TaskBubble: View {
                 TaskOrb(colors: palette, state: state, animated: !reduceMotion)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(task.title)
+                        Text(task.displayTitle)
                             .font(.system(size: 13, weight: .semibold, design: .rounded))
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 4)

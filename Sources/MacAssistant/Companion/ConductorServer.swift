@@ -5,28 +5,36 @@ import AssistantCore
 /// A tiny MCP server (JSON over HTTP, loopback only, bearer token) that lives inside the app.
 /// The voice conductor connects to it for its task tools, so a tool call reaches the app directly and gets an answer back.
 final class ConductorServer: @unchecked Sendable {
-    /// Random per launch. Only the conductor session is given it.
-    let token = UUID().uuidString
+    /// Whoever holds it may call the tools. The conductor gets a fresh one every launch; the agent bridge keeps its own on disk.
+    let token: String
+    let name: String
+    private let preferredPort: UInt16?
     private(set) var port: UInt16 = 0
     private var listener: NWListener?
-    private let queue = DispatchQueue(label: "mac-assistant.conductor-server")
+    private let queue = DispatchQueue(label: "mac-assistant.mcp-server")
     private let tools: [JSONValue]
     private let call: @Sendable (String, JSONValue) async -> JSONValue
 
-    init(tools: [JSONValue], call: @escaping @Sendable (String, JSONValue) async -> JSONValue) {
+    init(name: String = "conductor", token: String = UUID().uuidString, preferredPort: UInt16? = nil, tools: [JSONValue],
+         call: @escaping @Sendable (String, JSONValue) async -> JSONValue) {
+        self.name = name
+        self.token = token
+        self.preferredPort = preferredPort
         self.tools = tools
         self.call = call
     }
 
     var mcpServer: JSONValue {
-        ["type": "http", "name": "conductor", "url": .string("http://127.0.0.1:\(port)/mcp"),
+        ["type": "http", "name": .string(name), "url": .string("http://127.0.0.1:\(port)/mcp"),
          "headers": [["name": "Authorization", "value": .string("Bearer \(token)")]]]
     }
 
     func start() async throws {
         let parameters = NWParameters.tcp
         parameters.requiredInterfaceType = .loopback
-        let listener = try NWListener(using: parameters)
+        // A fixed port keeps configured clients working across launches; if it is taken, any free port will do.
+        let listener = try preferredPort.flatMap { port in NWEndpoint.Port(rawValue: port).flatMap { try? NWListener(using: parameters, on: $0) } }
+            ?? NWListener(using: parameters)
         listener.newConnectionHandler = { [weak self] connection in self?.serve(connection) }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             nonisolated(unsafe) var resumed = false
@@ -103,7 +111,7 @@ final class ConductorServer: @unchecked Sendable {
         switch method {
         case "initialize":
             reply(["protocolVersion": message["params"]?["protocolVersion"] ?? "2025-03-26", "capabilities": ["tools": [:]],
-                   "serverInfo": ["name": "conductor", "version": "1"]])
+                   "serverInfo": ["name": .string(name), "version": "1"]])
         case "ping":
             reply([:])
         case "tools/list":

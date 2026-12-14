@@ -16,6 +16,9 @@ final class VoiceTask: Identifiable {
     var stoppedByUser = false
     /// The user closed this task's bubble.
     var dismissed = false
+    /// Which other agent asked for this task ("codex", "claude"), or nil when the user did.
+    var origin: String?
+    var displayTitle: String { origin.map { "\($0.capitalized) · \(title)" } ?? title }
     nonisolated var id: Int { number }
     var isRunning: Bool { session.isBusy }
 
@@ -167,6 +170,7 @@ final class TaskCenter {
             let title = arguments["title"]?.string ?? Self.shortTitle(instructions)
             reap()
             let task = VoiceTask(number: nextNumber, title: title, session: makeWorker())
+            task.origin = arguments["origin"]?.string
             nextNumber += 1
             wire(task)
             tasks.append(task)
@@ -240,14 +244,16 @@ final class TaskCenter {
             guard let self, let task else { return }
             Notifier.approvalNeeded(entry)
             let risk = entry.call.map { ApprovalPolicy.risk(of: $0).rawValue } ?? "unknown"
-            notify("Task \(task.number) '\(task.title)' is waiting for the user's approval to: \(entry.text) (risk: \(risk)). Tell the user what it wants and ask. If they agree, call task_approval.")
+            let from = task.origin.map { " (asked by \($0))" } ?? ""
+            notify("Task \(task.number) '\(task.title)'\(from) is waiting for the user's approval to: \(entry.text) (risk: \(risk)). Tell the user what it wants and ask. If they agree, call task_approval.")
         }
         session.onPermissionResolved = { entry in Notifier.remove([entry.id.uuidString]) }
         session.onActivity = { event in AppModel.activity.append(event) }
         session.onTurnFinished = { [weak self, weak task] answer in
             guard let self, let task else { return }
             task.markFinished(result: answer)
-            guard !task.stoppedByUser else { return }
+            // Work another agent asked for reports back to that agent, not out loud to the user.
+            guard !task.stoppedByUser, task.origin == nil else { return }
             switch session.trail.current?.outcome {
             case .failed: notify("Task \(task.number) '\(task.title)' failed: \(session.trail.current?.failure ?? "unknown error").")
             case .cancelled: break

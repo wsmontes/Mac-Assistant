@@ -9,6 +9,7 @@ final class Companion {
     let routines = RoutineStore()
     let voice: VoiceController
     let tasks: TaskCenter
+    private let bridge: AgentBridge
     private let panel: SessionPanelController
     private var orbTimer: Timer?
     private let agent: AgentSession
@@ -30,6 +31,7 @@ final class Companion {
         )
         voice.tasks = tasks
         panel = SessionPanelController(voice: voice, tasks: tasks)
+        bridge = AgentBridge(tasks: tasks, voice: voice)
         tasks.announce = { [weak voice] in voice?.announce($0) }
         tasks.stopSpeaking = { [weak voice] in voice?.silence() }
         tasks.endSession = { [weak voice] in voice?.endSession() }
@@ -44,6 +46,7 @@ final class Companion {
     }
 
     func start() {
+        Task { await bridge.start() }
         // Cheap local checks every few seconds. The model is only called when a routine is due or the user speaks.
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
