@@ -87,7 +87,7 @@ public struct WakeWordMatcher: Sendable {
     }
 
     /// Lower case, no accents, no punctuation, single spaces.
-    static func normalize(_ text: String) -> String {
+    public static func normalize(_ text: String) -> String {
         String(text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
             .map { $0.isLetter || $0.isNumber ? $0 : " " })
             .split(separator: " ").joined(separator: " ")
@@ -99,7 +99,7 @@ public struct WakeWordMatcher: Sendable {
         let exact: Set<String> = ["tchau", "ate logo", "e so isso", "so isso", "era so isso", "pode parar de ouvir", "encerrar", "fim", "bye", "goodbye", "thats all", "that s all", "that is all", "see you"]
         if exact.contains(words) { return true }
         // "valeu, tchau" / "obrigado, é só isso"
-        return words.split(separator: " ").count <= 5 && (words.hasSuffix(" tchau") || words.hasSuffix(" e so isso") || words.hasSuffix(" bye") || words.hasSuffix(" ate logo"))
+        return words.split(separator: " ").count <= 10 && (words.hasSuffix(" tchau") || words.hasSuffix(" e so isso") || words.hasSuffix(" bye") || words.hasSuffix(" ate logo"))
     }
 
     /// Words that cancel everything running, not just the sentence being spoken.

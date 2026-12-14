@@ -87,6 +87,8 @@ final class TaskCenter {
     /// Speaks a line. Set by the voice controller, which holds it until the user has finished talking.
     var announce: (String) -> Void = { _ in }
     var stopSpeaking: () -> Void = {}
+    var endSession: () -> Void = {}
+    var turnListeningOff: () -> Void = {}
 
     private final class Link: @unchecked Sendable { weak var center: TaskCenter? }
 
@@ -182,6 +184,12 @@ final class TaskCenter {
             guard let task = number() else { return ["error": "No such task."] }
             cancel(task)
             return ["number": .number(Double(task.number)), "status": "stopped"]
+        case "session_end":
+            endSession()
+            return ["status": "session_closed"]
+        case "listening_off":
+            turnListeningOff()
+            return ["status": "listening_off"]
         case "task_stop_all":
             running.forEach(cancel)
             return ["status": "stopped_all"]
@@ -357,6 +365,10 @@ final class TaskCenter {
     - It is not meant for you (people talking nearby, the TV, half a sentence, a thought out loud): reply with exactly: quiet
     If it is truly unclear which task they mean, ask one very short question. \
     To stop one task call task_stop, to stop everything call task_stop_all.
+    Only talk about tasks that appear in the [tasks] list or in tool results. Never invent a task, a result or something you did. \
+    If there is no [tasks] list, no task exists.
+    When the user says goodbye, thanks you to finish, or says that is all, say a short farewell and call session_end. \
+    If they ask you to stop listening or turn off the microphone, say so briefly and call listening_off.
 
     Each message from the user ends with a [tasks] list of what is running or finished. Use it, or call task_list or task_result, \
     when they ask how things are going or what the result was. Say what each task is doing in plain words.
@@ -382,6 +394,8 @@ final class TaskCenter {
                  required: ["number", "instruction"]),
             tool("task_stop", "Stop one task.", ["number": number], required: ["number"]),
             tool("task_stop_all", "Stop every running task."),
+            tool("session_end", "Close the voice session: the user said goodbye, thanks, that is all, or asked you to stop listening for now. Say a short farewell in the same reply. Tasks keep running."),
+            tool("listening_off", "Stop listening altogether, including for the wake phrase, until the user turns it back on in the menu bar. Only when they explicitly ask you to stop listening or turn off the microphone."),
             tool("task_list", "List all tasks with their state, what each is doing and any approval it waits for."),
             tool("task_result", "Get the full result of a task.", ["number": number], required: ["number"]),
             tool("task_approval", "Answer a task's approval request, only after the user said yes or no.",

@@ -32,6 +32,12 @@ final class Companion {
         panel = SessionPanelController(voice: voice, tasks: tasks)
         tasks.announce = { [weak voice] in voice?.announce($0) }
         tasks.stopSpeaking = { [weak voice] in voice?.silence() }
+        tasks.endSession = { [weak voice] in voice?.endSession() }
+        tasks.turnListeningOff = { [weak self] in
+            try? self?.config.set("voice.enabled", .bool(false))
+            // Let the confirmation finish before the microphone closes.
+            Task { @MainActor in try? await Task.sleep(nanoseconds: 4_000_000_000); self?.voice.syncWithConfig() }
+        }
         agent.onTurnFinished = { [weak self] answer in self?.turnFinished(answer) }
         StageController.shared.onSay = { [weak agent] text in agent?.send(text) }
         StageController.shared.speak = { [weak voice] text in voice?.say(text) }

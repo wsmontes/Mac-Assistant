@@ -23,6 +23,9 @@ final class VoiceController {
     /// The line shown as a subtitle: what was just heard, or what the assistant is saying.
     private(set) var caption: (text: String, isAssistant: Bool)?
     private var captionToken = 0
+    /// What the assistant said lately, to recognise its own voice coming back through the microphone.
+    private var recentlySaid: [(words: Set<String>, at: Date)] = []
+    private var utteranceOverlappedSpeech = false
     /// Set by goodbye; cleared when the user calls the assistant again.
     private var sessionClosed = false
 
@@ -133,6 +136,7 @@ final class VoiceController {
             Self.debug("gate: speech started level=\(String(format: "%.3f", level)) threshold=\(gate.threshold) state=\(state)")
             captured = preRoll.flatMap { $0 }
             preRoll = []
+            utteranceOverlappedSpeech = speaker.isSpeaking
             if state == .listening { state = .hearing }
         case .speechEnded:
             captured += samples
@@ -150,7 +154,8 @@ final class VoiceController {
         let samples = captured
         captured = []
         Self.debug("utterance \(String(format: "%.1f", Double(samples.count) / sampleRate))s languages=\(Locale.preferredLanguages)")
-        let wasSpeaking = speaker.isSpeaking
+        let wasSpeaking = speaker.isSpeaking || utteranceOverlappedSpeech
+        utteranceOverlappedSpeech = false
         state = .transcribing
         let rate = sampleRate
         let configured = config.string("voice.language")
@@ -200,6 +205,7 @@ final class VoiceController {
         }
         let spoken = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !spoken.isEmpty else { return }
+        if isOwnVoice(spoken) { Self.debug("ignored own voice: \"\(spoken)\""); return }
         lastHeard = spoken
         let inConversation = Date() < conversationUntil
         Self.debug("handle \"\(spoken)\" whileSpeaking=\(whileSpeaking) busy=\(agent.isBusy) tasks=\(tasks?.running.count ?? 0) inConversation=\(inConversation)")
@@ -239,6 +245,22 @@ final class VoiceController {
     /// Developer aid behind `macassistant://hear`: treat a sentence as if it had been spoken to the assistant.
     func simulate(_ text: String) { dispatch(text) }
 
+    /// True when most of the words were just spoken by the assistant itself.
+    private func isOwnVoice(_ text: String) -> Bool {
+        let heard = Set(WakeWordMatcher.normalize(text).split(separator: " ").map(String.init))
+        guard heard.count >= 2 else { return false }
+        return recentlySaid.contains { line in
+            Date().timeIntervalSince(line.at) < 20 && Double(heard.intersection(line.words).count) / Double(heard.count) >= 0.75
+        }
+    }
+
+    /// Closes the session without cutting off what the assistant is saying, so a farewell can finish.
+    func endSession() {
+        Self.debug("session closed")
+        closeSession()
+        sessionClosed = true
+    }
+
     private func dispatch(_ text: String) {
         extendConversation()
         Self.debug("dispatch \"\(text)\"")
@@ -268,6 +290,8 @@ final class VoiceController {
         guard state == .listening, !speaker.isSpeaking, !spokenQueue.isEmpty else { return }
         state = .speaking
         let line = spokenQueue.removeFirst()
+        recentlySaid.append((Set(WakeWordMatcher.normalize(line).split(separator: " ").map(String.init)), Date()))
+        recentlySaid.removeAll { Date().timeIntervalSince($0.at) > 30 }
         showCaption(line, assistant: true, seconds: 10)
         speaker.speak(line)
     }
