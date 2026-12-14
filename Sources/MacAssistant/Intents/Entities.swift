@@ -109,6 +109,9 @@ enum SpotlightIndex {
         }
     }
 
+    private static var indexedApps: Set<String> = []
+    private static var indexedNotes: Set<String> = []
+
     static func refresh() async {
         let apps = ExtensionStore().list().filter(\.isValid).map(MyAppEntity.init)
         let notes = MemoryStore().all().map(MemoryEntity.init)
@@ -116,9 +119,20 @@ enum SpotlightIndex {
         guard signature != lastSignature else { return }
         lastSignature = signature
         let index = CSSearchableIndex.default()
-        try? await index.deleteAppEntities(ofType: MyAppEntity.self)
-        try? await index.deleteAppEntities(ofType: MemoryEntity.self)
-        if !apps.isEmpty { try? await index.indexAppEntities(apps) }
-        if !notes.isEmpty { try? await index.indexAppEntities(notes) }
+        do {
+            // Indexing the same id again replaces it, so only ids that disappeared need deleting.
+            // A type-wide delete fails with CSIndexErrorDomain -1000 on this system.
+            let goneApps = indexedApps.subtracting(apps.map(\.id))
+            let goneNotes = indexedNotes.subtracting(notes.map(\.id))
+            if !goneApps.isEmpty { try await index.deleteAppEntities(identifiedBy: Array(goneApps), ofType: MyAppEntity.self) }
+            if !goneNotes.isEmpty { try await index.deleteAppEntities(identifiedBy: Array(goneNotes), ofType: MemoryEntity.self) }
+            if !apps.isEmpty { try await index.indexAppEntities(apps) }
+            if !notes.isEmpty { try await index.indexAppEntities(notes) }
+            indexedApps = Set(apps.map(\.id))
+            indexedNotes = Set(notes.map(\.id))
+        } catch {
+            lastSignature = ""   // retry on the next pass
+            NSLog("SpotlightIndex failed: %@", String(describing: error))
+        }
     }
 }
