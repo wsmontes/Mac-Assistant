@@ -23,6 +23,8 @@ final class VoiceController {
     /// The line shown as a subtitle: what was just heard, or what the assistant is saying.
     private(set) var caption: (text: String, isAssistant: Bool)?
     private var captionToken = 0
+    /// Set by goodbye; cleared when the user calls the assistant again.
+    private var sessionClosed = false
 
     private let engine = AVAudioEngine()
     private let speaker = Speaker()
@@ -56,7 +58,8 @@ final class VoiceController {
         self.config = config
         speaker.onFinished = { [weak self] in
             guard let self else { return }
-            self.extendConversation()
+            // After goodbye the closing words must not reopen the session.
+            if !self.sessionClosed { self.extendConversation() }
             if self.state == .speaking { self.state = .listening }
             self.pump()
         }
@@ -201,16 +204,19 @@ final class VoiceController {
         if inConversation, WakeWordMatcher.isGoodbye(spoken) {
             silence()
             closeSession()
+            sessionClosed = true
             announce(NLLanguageRecognizer.dominantLanguage(for: spoken)?.rawValue == "en" ? "Talk to you later." : "Até logo.")
             return
         }
         let matcher = WakeWordMatcher(phrases: config.strings("voice.wakePhrases"))
         switch matcher.match(spoken) {
         case .command(let command):
+            sessionClosed = false
             // Talking over the assistant is an interruption: it stops mid-sentence and listens.
             if whileSpeaking { silence() }
             dispatch(command)
         case .wake:
+            sessionClosed = false
             if whileSpeaking { silence() }
             extendConversation()
             NSSound(named: "Tink")?.play()
@@ -269,7 +275,7 @@ final class VoiceController {
 
     /// Keeps the session open while tasks are working, so the user can come back to them without the wake phrase.
     func keepSessionOpen(whileWorking working: Bool) {
-        if working, isSessionOpen { extendConversation() }
+        if working, isSessionOpen, !sessionClosed { extendConversation() }
     }
 
     private func closeSession() {

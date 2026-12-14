@@ -66,6 +66,11 @@ struct SessionPanelView: View {
     let tasks: TaskCenter
 
     var body: some View {
+        // Re-read the clock every second, so "Ready" goes away when the session times out.
+        TimelineView(.periodic(from: .now, by: 1)) { _ in content }
+    }
+
+    private var content: some View {
         VStack(alignment: .trailing, spacing: 8) {
             PresenceOrb(voice: voice, thinking: tasks.conductor.isBusy, ready: voice.isSessionOpen)
                 .frame(height: 56)
