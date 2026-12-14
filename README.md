@@ -60,7 +60,11 @@ MODELS="" ./scripts/package.sh      # small build that downloads models on deman
 swift test
 ```
 
-Requires macOS 14 or later on Apple Silicon (Apple's transcription engine needs macOS 26) and, for the assistant, [OMP](https://github.com/can1357/oh-my-pi).
+Requires macOS 15 or later on Apple Silicon (Apple's transcription engine needs macOS 26) and, for the assistant, [OMP](https://github.com/can1357/oh-my-pi). Building the app bundle also needs Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`), because only Xcode extracts the App Intents metadata.
+
+## Spotlight, Shortcuts and Siri
+
+The app exposes App Intents: Ask Mac Assistant, Transcribe, Remember, Catch Me Up and Open. They appear in Spotlight, Shortcuts and Siri after the first launch. Your windows and memories are indexed in Core Spotlight, so they show up when you search.
 
 ## Layout
 

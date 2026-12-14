@@ -54,6 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.servicesProvider = servicesProvider
         Task { @MainActor in
             _ = AppModel.extensions
+            SpotlightIndex.start()
             AppModel.companion.start()
             QuickPanelController.shared.isEnabled = UserDefaults.standard.object(forKey: DefaultsKey.quickPanel) as? Bool ?? true
         }

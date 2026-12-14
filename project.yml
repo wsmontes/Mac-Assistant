@@ -1,0 +1,44 @@
+# Generates MacAssistant.xcodeproj (not committed). Xcode is used for the app target because only an Xcode build
+# extracts the App Intents metadata that Spotlight, Shortcuts and Siri read. Everything else lives in the Swift package.
+# scripts/package.sh runs xcodegen and xcodebuild for you.
+name: MacAssistant
+options:
+  bundleIdPrefix: com.wsmontes
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
+    ENABLE_HARDENED_RUNTIME: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    DEVELOPMENT_TEAM: 955573A4YH
+packages:
+  Core:
+    path: .
+targets:
+  MacAssistantApp:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/MacAssistant
+      - path: Resources/AppIcon.icns
+    dependencies:
+      - package: Core
+        product: AssistantCore
+    settings:
+      base:
+        PRODUCT_NAME: MacAssistant
+        PRODUCT_BUNDLE_IDENTIFIER: com.wsmontes.mac-assistant
+        INFOPLIST_FILE: Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+schemes:
+  MacAssistantApp:
+    build:
+      targets:
+        MacAssistantApp: all

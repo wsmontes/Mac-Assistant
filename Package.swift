@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "MacAssistant",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS("15.0")],
     products: [
         .executable(name: "MacAssistant", targets: ["MacAssistant"]),
         .executable(name: "assistant-mcp", targets: ["assistant-mcp"]),

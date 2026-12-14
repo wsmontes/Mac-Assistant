@@ -110,6 +110,20 @@ public final class AgentSession {
 
     // MARK: Conversation
 
+    private var turnWaiters: [CheckedContinuation<String, Never>] = []
+
+    /// Sends a message and waits for the assistant's closing words. This is how Shortcuts and Spotlight ask a question.
+    /// If a turn is already running it waits for that one to finish first.
+    public func askAndWait(_ text: String) async -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
+        while isBusy { try? await Task.sleep(nanoseconds: 300_000_000) }
+        return await withCheckedContinuation { continuation in
+            turnWaiters.append(continuation)
+            send(trimmed)
+        }
+    }
+
     public func send(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !isBusy else { return }
@@ -132,6 +146,9 @@ public final class AgentSession {
             let closing = answer.trimmingCharacters(in: .whitespacesAndNewlines)
             onActivity?(ActivityEvent(kind: .finished, text: closing.isEmpty ? "Finished" : String(closing.prefix(240)), source: isUnattended ? "routine" : "chat"))
             onTurnFinished?(closing)
+            let waiters = turnWaiters
+            turnWaiters = []
+            for waiter in waiters { waiter.resume(returning: closing) }
         }
     }
 
