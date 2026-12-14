@@ -24,8 +24,9 @@ final class Companion {
         voice = VoiceController(agent: agent, config: config)
         let settings = config
         tasks = TaskCenter(
-            makeSession: { AgentSession(policy: AgentSettings.policy(), configProvider: AgentSettings.launchConfig) },
-            progressSeconds: { settings.int("voice.progressSeconds") }
+            makeWorker: { AgentSession(policy: AgentSettings.policy(), configProvider: AgentSettings.launchConfig) },
+            progressSeconds: { settings.int("voice.progressSeconds") },
+            conductorModel: { settings.string("voice.conductorModel") }
         )
         voice.tasks = tasks
         tasks.announce = { [weak voice] in voice?.announce($0) }
@@ -92,6 +93,11 @@ final class Companion {
         case "present":
             guard let id = value("id"), let scene = StageStore().load(id) else { return true }
             StageController.shared.show(scene)
+            return true
+        case "hear":
+            // Developer aid: put a sentence to the voice assistant as if it had been spoken. Only while voice debugging is on.
+            guard UserDefaults.standard.bool(forKey: "voiceDebug"), let text = value("text") else { return true }
+            tasks.handle(text)
             return true
         case "notify":
             Notifier.post(id: UUID(), heading: value("title") ?? "Mac Assistant", body: value("body") ?? "")

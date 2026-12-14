@@ -2,8 +2,8 @@ import AppKit
 import AssistantCore
 import NaturalLanguage
 
-/// One thing the user delegated by voice. Each task is its own agent session, so tasks run side by side
-/// and the user can redirect any of them without waiting for the others.
+/// One thing the assistant is working on in the background. Each task is its own agent session, so tasks run side by side
+/// and any of them can be redirected without waiting for the others.
 @MainActor @Observable
 final class VoiceTask: Identifiable {
     nonisolated let number: Int
@@ -11,6 +11,7 @@ final class VoiceTask: Identifiable {
     let session: AgentSession
     let startedAt = Date()
     private(set) var finishedAt: Date?
+    private(set) var result = ""
     var lastSpokenProgress = Date()
     var stoppedByUser = false
     nonisolated var id: Int { number }
@@ -22,114 +23,164 @@ final class VoiceTask: Identifiable {
         self.session = session
     }
 
-    func markFinished() { finishedAt = Date() }
+    func markFinished(result: String) { finishedAt = Date(); self.result = result }
     func markRunning() { finishedAt = nil; stoppedByUser = false; lastSpokenProgress = Date() }
+
+    var state: String {
+        if session.pendingApprovals.first != nil { return "waiting_for_approval" }
+        if isRunning { return "running" }
+        if stoppedByUser { return "stopped" }
+        if session.trail.current?.outcome == .failed { return "failed" }
+        return finishedAt == nil ? "idle" : "finished"
+    }
 }
 
-/// Runs spoken delegations: starts tasks, redirects them mid-way, answers "how is it going", and says what each one is doing.
-/// Nothing here calls a model except the tasks themselves, so interrupting is instant.
+/// The voice of the assistant and the desk that hands work out. The user talks to a conductor, an agent with no tools of its own
+/// except the ones here: start a task, redirect it, stop it, ask how it is going. It never does the work, so it is always free to listen.
 @MainActor @Observable
 final class TaskCenter {
     static let maxRunning = 4
 
     private(set) var tasks: [VoiceTask] = []
-    /// The task the user most recently started or redirected. "Stop" and "actually…" mean this one.
+    /// The most recently started or redirected task. A bare "stop" means this one.
     private(set) var focus: Int?
-    /// A finished task that ended with a question: the next thing the user says is probably the answer.
-    private var awaitingReply: (task: Int, until: Date)?
+    /// The conversation with the user. Opens in the sidebar as "Voice".
+    let conductor: AgentSession
+
     private var nextNumber = 1
-    private let makeSession: () -> AgentSession
+    private let makeWorker: () -> AgentSession
     private let progressSeconds: () -> Int
+    private var server: ConductorServer
+    private var serverReady: Task<Void, Never>
+    private var events: [String] = []
+    private var spoken = ""
 
     /// Speaks a line. Set by the voice controller, which holds it until the user has finished talking.
     var announce: (String) -> Void = { _ in }
     var stopSpeaking: () -> Void = {}
 
-    init(makeSession: @escaping () -> AgentSession, progressSeconds: @escaping () -> Int) {
-        self.makeSession = makeSession
+    private final class Link: @unchecked Sendable { weak var center: TaskCenter? }
+
+    init(makeWorker: @escaping () -> AgentSession, progressSeconds: @escaping () -> Int, conductorModel: @escaping () -> String) {
+        self.makeWorker = makeWorker
         self.progressSeconds = progressSeconds
+        let link = Link()
+        let server = ConductorServer(tools: Self.toolDefinitions) { name, arguments in
+            await MainActor.run { link.center?.execute(name, arguments) ?? ["error": "The assistant is not available."] }
+        }
+        self.server = server
+        serverReady = Task { try? await server.start() }
+        conductor = AgentSession(policy: ApprovalPolicy(mode: .free)) {
+            var config = AgentSettings.launchConfig()
+            config.helperURL = nil
+            config.memoryDigest = ""
+            let model = conductorModel()
+            config.preferredModel = model.isEmpty ? nil : model
+            config.conductor = ConductorSetup(systemPrompt: Self.conductorPrompt, mcpServer: server.mcpServer)
+            return config
+        }
+        link.center = self
+        conductor.onAssistantText = { [weak self] in self?.hear(chunk: $0) }
+        conductor.onTurnFinished = { [weak self] _ in self?.conductorFinished() }
     }
 
     var running: [VoiceTask] { tasks.filter(\.isRunning) }
     var hasActive: Bool { !running.isEmpty }
-    var pendingApproval: (task: VoiceTask, entry: AgentEntry)? {
-        for task in tasks { if let entry = task.session.pendingApprovals.first { return (task, entry) } }
-        return nil
-    }
-
     func task(_ number: Int) -> VoiceTask? { tasks.first { $0.number == number } }
 
-    // MARK: Speech
+    // MARK: From the user
 
-    /// Handles one spoken sentence addressed to the assistant.
+    /// One spoken sentence addressed to the assistant. Stopping is handled here without a model, so it is instant and certain.
     func handle(_ text: String) {
-        let intent = VoiceIntentParser.parse(text, hasPendingApproval: pendingApproval != nil, hasActiveTasks: hasActive)
-        switch intent {
-        case .delegate(let request):
-            if let reply = pendingReplyTarget() { follow(up: reply, with: request) } else { start(request) }
-        case .steer(let number, let request):
-            steer(number, request)
-        case .stop(let number):
-            stopSpeaking()
-            if let target = number.flatMap(task) ?? focusedRunning() { cancel(target) }
-        case .stopAll:
+        if WakeWordMatcher.isStopAll(text) {
             stopSpeaking()
             let all = running
             all.forEach(cancel)
+            conductor.cancel()
             if !all.isEmpty { announce(Words.say(.stoppedAll, in: language(of: text))) }
-        case .status(let number):
-            announce(statusReport(number.flatMap(task), language: language(of: text)))
-        case .approve: answerApproval(allow: true, language: language(of: text))
-        case .deny: answerApproval(allow: false, language: language(of: text))
-        }
-    }
-
-    // MARK: Tasks
-
-    private func start(_ request: String) {
-        let language = language(of: request)
-        guard running.count < Self.maxRunning else {
-            announce(Words.say(.tooMany(Self.maxRunning), in: language))
             return
         }
-        reap()
-        let session = makeSession()
-        let task = VoiceTask(number: nextNumber, title: Self.shortTitle(request), session: session)
-        nextNumber += 1
-        wire(task)
-        tasks.append(task)
-        focus = task.number
+        if WakeWordMatcher.isStop(text) {
+            stopSpeaking()
+            conductor.cancel()
+            if let target = focusedRunning() { cancel(target); announce(Words.say(.stopped(target.number), in: language(of: text))) }
+            return
+        }
+        spoken = ""
+        let state = tasks.suffix(6).map { "Task \($0.number) '\($0.title)': \($0.state)\($0.isRunning ? ", " + $0.session.activity : "")" }
+        let context = state.isEmpty ? "" : "\n[tasks]\n" + state.joined(separator: "\n")
         AppModel.lastSend = Date()
-        session.send("[voice] " + request)
-        announce(Words.say(.started(task.number, task.title), in: language))
+        let message = "[voice] " + text + context
+        Task { [weak self] in
+            guard let self else { return }
+            await serverReady.value
+            conductor.send(message, steer: true)
+        }
     }
 
-    private func steer(_ number: Int?, _ request: String) {
-        let language = language(of: request)
-        guard let target = number.flatMap(task) ?? focusedAny() else { start(request); return }
-        focus = target.number
-        target.markRunning()
-        target.session.send("[voice] " + request, steer: true)
-        announce(Words.say(.redirected(target.number), in: language))
+    // MARK: Tools the conductor calls
+
+    func execute(_ tool: String, _ arguments: JSONValue) -> JSONValue {
+        func number() -> VoiceTask? { arguments["number"]?.int.flatMap(task) }
+        switch tool {
+        case "task_start":
+            guard let instructions = arguments["instructions"]?.string, !instructions.isEmpty else { return ["error": "instructions is required"] }
+            guard running.count < Self.maxRunning else { return ["error": .string("Already running \(Self.maxRunning) tasks. Stop one or wait.")] }
+            let title = arguments["title"]?.string ?? Self.shortTitle(instructions)
+            reap()
+            let task = VoiceTask(number: nextNumber, title: title, session: makeWorker())
+            nextNumber += 1
+            wire(task)
+            tasks.append(task)
+            focus = task.number
+            task.session.send("[task] " + instructions)
+            return ["number": .number(Double(task.number)), "status": "started"]
+        case "task_steer":
+            guard let task = number() else { return ["error": "No such task."] }
+            guard let instruction = arguments["instruction"]?.string, !instruction.isEmpty else { return ["error": "instruction is required"] }
+            focus = task.number
+            task.markRunning()
+            task.session.send("[task] " + instruction, steer: true)
+            return ["number": .number(Double(task.number)), "status": "redirected"]
+        case "task_stop":
+            guard let task = number() else { return ["error": "No such task."] }
+            cancel(task)
+            return ["number": .number(Double(task.number)), "status": "stopped"]
+        case "task_stop_all":
+            running.forEach(cancel)
+            return ["status": "stopped_all"]
+        case "task_list":
+            return .array(tasks.map(describe))
+        case "task_result":
+            guard let task = number() else { return ["error": "No such task."] }
+            return ["number": .number(Double(task.number)), "state": .string(task.state), "result": .string(String(task.result.prefix(4000)))]
+        case "task_approval":
+            guard let task = number(), let entry = task.session.pendingApprovals.first else { return ["error": "That task is not waiting for approval."] }
+            let allow = arguments["allow"]?.bool ?? false
+            if allow, let call = entry.call, ApprovalPolicy.risk(of: call) == .high {
+                return ["error": "This action is high risk. Tell the user to approve it on screen."]
+            }
+            _ = task.session.respond(toPermission: entry.id, allow: allow)
+            return ["status": allow ? "approved" : "denied"]
+        default:
+            return ["error": .string("Unknown tool: \(tool)")]
+        }
     }
 
-    /// The user answered a question a finished task asked: continue that task instead of starting a new one.
-    private func follow(up target: VoiceTask, with request: String) {
-        awaitingReply = nil
-        focus = target.number
-        target.markRunning()
-        target.session.send("[voice] " + request, steer: true)
-    }
-
-    private func pendingReplyTarget() -> VoiceTask? {
-        guard let waiting = awaitingReply, waiting.until > Date(), let target = task(waiting.task), !target.isRunning else { return nil }
-        return target
+    private func describe(_ task: VoiceTask) -> JSONValue {
+        var info: [String: JSONValue] = ["number": .number(Double(task.number)), "title": .string(task.title), "state": .string(task.state)]
+        if task.isRunning { info["doing"] = .string(task.session.activity) }
+        if let entry = task.session.pendingApprovals.first {
+            info["approval_for"] = .string(entry.text)
+            if let call = entry.call { info["risk"] = .string(ApprovalPolicy.risk(of: call).rawValue) }
+        }
+        if !task.result.isEmpty { info["result_preview"] = .string(TrailText.firstSentence(task.result, limit: 200)) }
+        return .object(info)
     }
 
     private func cancel(_ target: VoiceTask) {
         target.stoppedByUser = true
         target.session.cancel()
-        announce(Words.say(.stopped(target.number), in: language(of: target.title)))
     }
 
     private func focusedRunning() -> VoiceTask? {
@@ -137,71 +188,91 @@ final class TaskCenter {
         return running.last
     }
 
-    private func focusedAny() -> VoiceTask? {
-        if let focus, let task = task(focus) { return task }
-        return tasks.last
-    }
-
-    private func answerApproval(allow: Bool, language: String) {
-        guard let (task, entry) = pendingApproval else { return }
-        if allow, let call = entry.call, ApprovalPolicy.risk(of: call) == .high {
-            announce(Words.say(.sensitive, in: language))
-            return
-        }
-        _ = task.session.respond(toPermission: entry.id, allow: allow)
-        announce(Words.say(allow ? .approved : .denied, in: language))
-    }
-
-    private func statusReport(_ only: VoiceTask?, language: String) -> String {
-        let list = only.map { [$0] } ?? running
-        guard !list.isEmpty else { return Words.say(.nothingRunning, in: language) }
-        return list.map { task in
-            let doing = task.session.activity
-            return Words.say(.taskStatus(task.number, task.title, doing, task.isRunning), in: language)
-        }.joined(separator: " ")
-    }
-
-    // MARK: Events
+    // MARK: Tasks reporting back
 
     private func wire(_ task: VoiceTask) {
         let session = task.session
         session.onNeedsAttention = { [weak self, weak task] entry in
             guard let self, let task else { return }
             Notifier.approvalNeeded(entry)
-            announce(Words.say(.needsApproval(task.number, entry.text), in: language(of: task.title)))
+            let risk = entry.call.map { ApprovalPolicy.risk(of: $0).rawValue } ?? "unknown"
+            notify("Task \(task.number) '\(task.title)' is waiting for the user's approval to: \(entry.text) (risk: \(risk)). Tell the user what it wants and ask. If they agree, call task_approval.")
         }
         session.onPermissionResolved = { entry in Notifier.remove([entry.id.uuidString]) }
         session.onActivity = { event in AppModel.activity.append(event) }
         session.onTurnFinished = { [weak self, weak task] answer in
             guard let self, let task else { return }
-            task.markFinished()
+            task.markFinished(result: answer)
             guard !task.stoppedByUser else { return }
-            let language = language(of: answer.isEmpty ? task.title : answer)
-            let outcome = session.trail.current?.outcome
-            if outcome == .failed {
-                announce(Words.say(.failed(task.number), in: language))
-            } else if outcome == .cancelled {
-                return
-            } else {
-                announce(Words.say(.done(task.number, Self.spoken(answer)), in: language))
-                if answer.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("?") {
-                    awaitingReply = (task.number, Date().addingTimeInterval(60))
-                }
+            switch session.trail.current?.outcome {
+            case .failed: notify("Task \(task.number) '\(task.title)' failed: \(session.trail.current?.failure ?? "unknown error").")
+            case .cancelled: break
+            default: notify("Task \(task.number) '\(task.title)' finished. Result: \(String(answer.prefix(900)))")
             }
         }
     }
 
-    /// Called every few seconds: says what long-running tasks are doing, and lets go of old finished ones.
+    /// Tells the conductor something happened. It is delivered as soon as the conductor is free, and not while it is mid-sentence.
+    private func notify(_ event: String) {
+        events.append(event)
+        deliverEvents()
+    }
+
+    private func deliverEvents() {
+        guard !events.isEmpty, !conductor.isBusy else { return }
+        let batch = events
+        events = []
+        spoken = ""
+        Task { [weak self] in
+            guard let self else { return }
+            await serverReady.value
+            conductor.send("[event] " + batch.joined(separator: "\n"))
+        }
+    }
+
+    // MARK: Speaking the conductor's words
+
+    /// Speaks each sentence as soon as it is complete, so the assistant starts talking while the rest is still being written.
+    private func hear(chunk: String) {
+        spoken += chunk
+        // A full stop only counts once whitespace follows it, so "3.5" is not cut in two.
+        while let end = spoken.range(of: #"[.!?…]+\s+|\n\n"#, options: .regularExpression) {
+            let sentence = String(spoken[..<end.upperBound])
+            spoken = String(spoken[end.upperBound...])
+            say(sentence)
+        }
+    }
+
+    private func conductorFinished() {
+        let rest = spoken
+        spoken = ""
+        say(rest)
+        deliverEvents()
+    }
+
+    private func say(_ sentence: String) {
+        let text = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, text.lowercased().trimmingCharacters(in: .punctuationCharacters) != "quiet" else { return }
+        announce(text)
+    }
+
+    // MARK: Housekeeping
+
+    /// Called every few seconds: says what long tasks are doing, hands over events, and lets go of old finished tasks.
     func tick() {
         let interval = progressSeconds()
         if interval > 0 {
             for task in running where Date().timeIntervalSince(task.lastSpokenProgress) > Double(interval) && task.session.pendingApprovals.isEmpty {
                 task.lastSpokenProgress = Date()
-                let doing = task.session.activity
+                let language = language(of: task.title)
+                var doing = task.session.activity
                 guard !doing.isEmpty, doing != "Thinking…" else { continue }
-                announce(Words.say(.progress(task.number, doing), in: language(of: task.title)))
+                // Shell commands and long titles do not read well aloud.
+                if doing.hasPrefix("$") || doing.count > 90 { doing = language == "pt" ? "executando um comando" : "running a command" }
+                announce(Words.say(.progress(task.number, doing), in: language))
             }
         }
+        deliverEvents()
         reap()
     }
 
@@ -216,52 +287,76 @@ final class TaskCenter {
         }
     }
 
-    // MARK: Text
-
     static func shortTitle(_ request: String) -> String {
         let words = request.split(whereSeparator: \.isWhitespace).prefix(8).joined(separator: " ")
         return words.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!? "))
     }
 
-    /// What is read aloud from a final answer: the opening sentences, never a wall of text.
-    static func spoken(_ answer: String) -> String {
-        let plain = Speaker.plain(answer)
-        guard plain.count > 280 else { return plain }
-        return TrailText.firstSentence(plain, limit: 280)
-    }
-
     private func language(of text: String) -> String {
         NLLanguageRecognizer.dominantLanguage(for: text)?.rawValue == "pt" ? "pt" : "en"
     }
+
+    // MARK: Definition
+
+    static let conductorPrompt = """
+    You are the voice of Mac Assistant. You talk with the user out loud and you hand all real work to background tasks. \
+    You have no tools except the task tools, and you never do the work yourself, so you are always free to listen.
+
+    How you speak: your words are read aloud. Use one to three short, natural sentences. No lists, no markdown, no code, no tool names. \
+    Answer in the language the user speaks, usually Brazilian Portuguese or English. Be warm and brief, like a capable assistant, not a robot.
+
+    When the user asks for something that takes work (searching, opening or reading things on the Mac, writing, checking, \
+    computing, anything with a result): call task_start right away, with a short title and instructions that stand alone, \
+    because the task cannot hear the conversation. Put every detail the user gave you in the instructions. Then say in a few words what you started. \
+    Several tasks can run at the same time. Never say you cannot do two things at once, and never wait for a task.
+    If the user only chats or asks something you know, answer directly without a task.
+
+    If the user changes their mind, adds something, or corrects a task that is running, call task_steer with the complete new instruction. \
+    If the request is unrelated to the running tasks, start a new task instead. If it is unclear which task they mean, ask a very short question. \
+    To stop one task call task_stop, to stop everything call task_stop_all.
+
+    Each message from the user ends with a [tasks] list of what is running or finished. Use it, or call task_list or task_result, \
+    when they ask how things are going or what the result was. Say what each task is doing in plain words.
+
+    Messages that start with [event] come from the system, not from the user: a task finished, failed, or needs an approval. \
+    Tell the user the news in your own words, briefly, with the useful result and no more. When the user must approve something, say what it wants and ask; \
+    only after they say yes call task_approval. Never approve on your own. If an event needs nothing said, reply with exactly: quiet
+    """
+
+    static let toolDefinitions: [JSONValue] = {
+        func tool(_ name: String, _ description: String, _ properties: [String: JSONValue] = [:], required: [String] = []) -> JSONValue {
+            ["name": .string(name), "description": .string(description),
+             "inputSchema": ["type": "object", "properties": .object(properties), "required": .array(required.map { .string($0) })]]
+        }
+        let number: JSONValue = ["type": "integer", "description": "The task number."]
+        return [
+            tool("task_start", "Start a background task and return at once. The task is an agent with full access to the Mac that works on its own.",
+                 ["title": ["type": "string", "description": "Three to six words naming the task."],
+                  "instructions": ["type": "string", "description": "Complete, self-contained instructions with every detail the user gave."]],
+                 required: ["title", "instructions"]),
+            tool("task_steer", "Change a running task: the user corrected it, added to it or changed the plan. The task stops where it is and continues from the new instruction, keeping what it already learned.",
+                 ["number": number, "instruction": ["type": "string", "description": "The full new instruction, including what still applies from before."]],
+                 required: ["number", "instruction"]),
+            tool("task_stop", "Stop one task.", ["number": number], required: ["number"]),
+            tool("task_stop_all", "Stop every running task."),
+            tool("task_list", "List all tasks with their state, what each is doing and any approval it waits for."),
+            tool("task_result", "Get the full result of a task.", ["number": number], required: ["number"]),
+            tool("task_approval", "Answer a task's approval request, only after the user said yes or no.",
+                 ["number": number, "allow": ["type": "boolean", "description": "true to allow, false to deny."]], required: ["number", "allow"]),
+        ]
+    }()
 }
 
-/// The short lines the assistant says about its own tasks, in Portuguese or English.
+/// Short fixed lines the app says on its own, without a model.
 enum Words {
-    enum Line {
-        case started(Int, String), redirected(Int), stopped(Int), stoppedAll, tooMany(Int), nothingRunning
-        case taskStatus(Int, String, String, Bool), needsApproval(Int, String), done(Int, String), failed(Int), progress(Int, String)
-        case approved, denied, sensitive
-    }
+    enum Line { case stopped(Int), stoppedAll, progress(Int, String) }
 
     static func say(_ line: Line, in language: String) -> String {
         let pt = language == "pt"
         switch line {
-        case .started(let n, let title): return pt ? "Tarefa \(n): \(title)." : "Task \(n): \(title)."
-        case .redirected(let n): return pt ? "Ok, mudando a tarefa \(n)." : "Okay, changing task \(n)."
         case .stopped(let n): return pt ? "Parei a tarefa \(n)." : "Stopped task \(n)."
         case .stoppedAll: return pt ? "Parei tudo." : "Stopped everything."
-        case .tooMany(let max): return pt ? "Já tenho \(max) tarefas em andamento. Cancele uma ou espere." : "I already have \(max) tasks running. Cancel one or wait."
-        case .nothingRunning: return pt ? "Não tenho nada em andamento." : "Nothing is running."
-        case .taskStatus(let n, let title, let doing, let running):
-            if running { return pt ? "Tarefa \(n), \(title): \(doing)." : "Task \(n), \(title): \(doing)." }
-            return pt ? "Tarefa \(n), \(title), já terminou." : "Task \(n), \(title), is finished."
-        case .needsApproval(let n, let what): return pt ? "A tarefa \(n) quer aprovação para: \(what). Diga sim ou não." : "Task \(n) needs approval to: \(what). Say yes or no."
-        case .done(let n, let answer): return pt ? "Tarefa \(n) pronta. \(answer)" : "Task \(n) is done. \(answer)"
-        case .failed(let n): return pt ? "A tarefa \(n) falhou." : "Task \(n) failed."
         case .progress(let n, let doing): return pt ? "Tarefa \(n) ainda em andamento: \(doing)." : "Task \(n) is still going: \(doing)."
-        case .approved: return pt ? "Feito." : "Done."
-        case .denied: return pt ? "Negado." : "Denied."
-        case .sensitive: return pt ? "Essa ação é sensível. Aprove na tela." : "That action is sensitive. Approve it on screen."
         }
     }
 }

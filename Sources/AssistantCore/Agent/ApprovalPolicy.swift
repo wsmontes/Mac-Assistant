@@ -239,6 +239,8 @@ public enum AgentPrompts {
         The user may have handed you this as one of several tasks that run side by side, and may speak to you again while \
         you work. A new message that arrives mid-task is a change of plan or an addition: follow it, and carry on from what \
         you already found instead of starting over or repeating finished steps.
+        Messages that start with "[task]" come from the voice assistant that handed you this job while it talks with the user. \
+        Do the job, and end with a short plain result of at most three sentences that can be read aloud; put anything long in a file.
         Before a long or risky job, say your plan in two to four short lines first, then do it.
         When you finish, say briefly what you produced and where it is.
         """

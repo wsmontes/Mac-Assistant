@@ -37,6 +37,18 @@ public final class AgentEntry: Identifiable {
     }
 }
 
+/// Turns a session into the voice front desk: no tools of its own, only the ones the app offers over MCP,
+/// so it can talk and hand work off but never gets stuck doing the work.
+public struct ConductorSetup: Sendable {
+    public var systemPrompt: String
+    /// An ACP MCP server entry (HTTP) that exposes the task tools.
+    public var mcpServer: JSONValue
+    public init(systemPrompt: String, mcpServer: JSONValue) {
+        self.systemPrompt = systemPrompt
+        self.mcpServer = mcpServer
+    }
+}
+
 public struct AgentLaunchConfig: Sendable {
     public var ompURL: URL?
     public var helperURL: URL?
@@ -48,8 +60,10 @@ public struct AgentLaunchConfig: Sendable {
     public var preferredModel: String?
     /// What the assistant remembers about the user, added to its instructions.
     public var memoryDigest: String
+    public var conductor: ConductorSetup?
 
-    public init(ompURL: URL?, helperURL: URL?, workingDirectory: URL, environment: [String: String] = [:], helperEnvironment: [String: String] = [:], preferredModel: String? = nil, memoryDigest: String = "") {
+    public init(ompURL: URL?, helperURL: URL?, workingDirectory: URL, environment: [String: String] = [:], helperEnvironment: [String: String] = [:], preferredModel: String? = nil, memoryDigest: String = "", conductor: ConductorSetup? = nil) {
+        self.conductor = conductor
         self.memoryDigest = memoryDigest
         self.ompURL = ompURL
         self.helperURL = helperURL
@@ -90,6 +104,8 @@ public final class AgentSession {
     public var isUnattended = false
     /// Called when a prompt has been answered, with the assistant's closing text for that turn.
     public var onTurnFinished: ((String) -> Void)?
+    /// Called with each piece of the assistant's reply as it arrives, so it can be spoken before the reply ends.
+    public var onAssistantText: ((String) -> Void)?
 
     private let configProvider: () -> AgentLaunchConfig
     private var connection: ACPConnection?
@@ -173,7 +189,7 @@ public final class AgentSession {
 
     /// Prompts from voice and routines carry a tag for the model; the transcript shows only what was said or scheduled.
     static func displayText(_ prompt: String) -> String {
-        for tag in ["[voice] ", "[routine] "] where prompt.hasPrefix(tag) { return String(prompt.dropFirst(tag.count)) }
+        for tag in ["[voice] ", "[routine] ", "[task] ", "[event] "] where prompt.hasPrefix(tag) { return String(prompt.dropFirst(tag.count)) }
         return prompt
     }
 
@@ -290,6 +306,10 @@ public final class AgentSession {
         let helperAvailable = config.helperURL.map { FileManager.default.isExecutableFile(atPath: $0.path) } ?? false
         var arguments = ["acp", "--approval-mode", "write", "--no-session",
                          "--append-system-prompt", AgentPrompts.system(for: policy, helperAvailable: helperAvailable, memory: config.memoryDigest)]
+        if let conductor = config.conductor {
+            arguments = ["acp", "--approval-mode", "write", "--no-session", "--no-tools", "--thinking", "off", "--no-skills", "--no-rules",
+                         "--no-context-files", "--no-extensions", "--no-title", "--no-lsp", "--system-prompt", conductor.systemPrompt]
+        }
         if let model = config.preferredModel ?? currentModel { arguments += ["--model", model] }
 
         let connection = ACPConnection(
@@ -323,7 +343,9 @@ public final class AgentSession {
                 "clientCapabilities": ["fs": ["readTextFile": false, "writeTextFile": false], "terminal": false],
             ])
             var servers: [JSONValue] = []
-            if helperAvailable, let helper = config.helperURL {
+            if let conductor = config.conductor {
+                servers.append(conductor.mcpServer)
+            } else if helperAvailable, let helper = config.helperURL {
                 servers.append([
                     "name": "mac-assistant", "command": .string(helper.path), "args": [],
                     "env": .array(config.helperEnvironment.sorted { $0.key < $1.key }.map { ["name": .string($0.key), "value": .string($0.value)] }),
@@ -372,6 +394,7 @@ public final class AgentSession {
         switch update["sessionUpdate"]?.string {
         case "agent_message_chunk":
             guard let chunk = update["content"]?["text"]?.string else { return }
+            onAssistantText?(chunk)
             if let last = entries.last, last.kind == .assistant {
                 last.text += chunk
             } else {

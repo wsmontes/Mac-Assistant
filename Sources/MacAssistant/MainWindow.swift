@@ -24,6 +24,7 @@ struct MainWindow: View {
 
                 if !taskCenter.tasks.isEmpty {
                     Section("Tasks") {
+                        Label("Voice", systemImage: "waveform").tag(SidebarItem.task(0)).padding(.vertical, 2)
                         ForEach(taskCenter.tasks.reversed()) { task in
                             TaskRow(task: task)
                                 .tag(SidebarItem.task(task.number))
@@ -107,7 +108,8 @@ struct MainWindow: View {
         case .activity:
             ActivityView()
         case .task(let number):
-            if let task = taskCenter.task(number) { AssistantView().environment(task.session) } else { AssistantView() }
+            if number == 0 { AssistantView().environment(taskCenter.conductor) }
+            else if let task = taskCenter.task(number) { AssistantView().environment(task.session) } else { AssistantView() }
         case .installed(let id):
             if let info = extensions.extensions.first(where: { $0.id == id }) { ExtensionDetailView(info: info) } else { AssistantView() }
         case .conversation(let id):

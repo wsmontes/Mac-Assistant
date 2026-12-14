@@ -219,6 +219,7 @@ final class VoiceController {
 
     /// Says something about a task. It waits while the user is talking, and a long queue drops its oldest lines.
     func announce(_ text: String) {
+        Self.debug("announce \"\(text)\"")
         guard isListening else { return }
         spokenQueue.append(text)
         if spokenQueue.count > 6 { spokenQueue.removeFirst() }
@@ -233,6 +234,7 @@ final class VoiceController {
     }
 
     func pump() {
+        if UserDefaults.standard.bool(forKey: "voiceDebugMute") { spokenQueue.removeAll(); return }
         guard state == .listening, !speaker.isSpeaking, !spokenQueue.isEmpty else { return }
         state = .speaking
         speaker.speak(spokenQueue.removeFirst())

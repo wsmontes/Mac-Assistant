@@ -89,6 +89,11 @@ public struct WakeWordMatcher: Sendable {
             .split(separator: " ").joined(separator: " ")
     }
 
+    /// Words that cancel everything running, not just the sentence being spoken.
+    public static func isStopAll(_ transcript: String) -> Bool {
+        ["para tudo", "pare tudo", "cancela tudo", "cancelar tudo", "cancela todas", "para todas", "stop everything", "cancel everything", "stop all", "cancel all"].contains(normalize(transcript))
+    }
+
     /// Words that cancel the assistant mid-sentence while it talks.
     public static func isStop(_ transcript: String) -> Bool {
         ["para", "pare", "stop", "cancela", "cancelar", "cala a boca", "silencio", "chega"].contains(normalize(transcript))
