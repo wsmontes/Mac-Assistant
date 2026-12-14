@@ -234,7 +234,6 @@ final class VoiceController {
     }
 
     func pump() {
-        if UserDefaults.standard.bool(forKey: "voiceDebugMute") { spokenQueue.removeAll(); return }
         guard state == .listening, !speaker.isSpeaking, !spokenQueue.isEmpty else { return }
         state = .speaking
         speaker.speak(spokenQueue.removeFirst())
