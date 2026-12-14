@@ -3,6 +3,8 @@ import WhisperMacCore
 
 struct MenuBarView: View {
     @Environment(JobQueue.self) private var queue
+    @Environment(ConversationLibrary.self) private var library
+    @Environment(Navigation.self) private var navigation
     @Environment(\.openWindow) private var openWindow
     @State private var isTargeted = false
 
@@ -38,6 +40,9 @@ struct MenuBarView: View {
     }
 
     private var statusText: String {
+        if let chat = library.current {
+            return "Importing “\(chat.title)”…"
+        }
         if let current = queue.current {
             let waiting = queue.queuedCount
             return waiting > 0 ? "Transcribing “\(current.title)” · \(waiting) waiting" : "Transcribing “\(current.title)”…"
@@ -51,9 +56,10 @@ struct MenuBarView: View {
                 .font(.system(size: 26, weight: .light))
                 .foregroundStyle(isTargeted ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                 .contentTransition(.symbolEffect(.replace))
-            Text("Drop audio or video here")
+            Text("Drop audio, video, a WhatsApp export or a folder")
+                .multilineTextAlignment(.center)
                 .font(.callout)
-            Button("Choose File…") { queue.add(FilePicker.chooseMedia()) }
+            Button("Choose…") { AppModel.ingest(FilePicker.choose()) }
                 .controlSize(.small)
         }
         .frame(maxWidth: .infinity)
@@ -70,18 +76,18 @@ struct MenuBarView: View {
         .padding(.bottom, 14)
         .animation(.easeOut(duration: 0.15), value: isTargeted)
         .dropDestination(for: URL.self) { urls, _ in
-            queue.add(urls)
+            AppModel.ingest(urls)
             return !urls.isEmpty
         } isTargeted: { isTargeted = $0 }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Drop zone for audio and video files")
+        .accessibilityLabel("Drop zone for audio, video, WhatsApp exports and folders")
     }
 
     private var recentJobs: some View {
         VStack(spacing: 0) {
             ForEach(queue.jobs.prefix(4)) { job in
                 Button {
-                    queue.selection = job.id
+                    navigation.selection = .job(job.id)
                     showMainWindow()
                 } label: {
                     JobRow(job: job)

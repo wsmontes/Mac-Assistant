@@ -24,14 +24,49 @@ extension TranscriptionSettings {
     }
 }
 
+enum SidebarItem: Hashable {
+    case job(UUID)
+    case conversation(UUID)
+}
+
+@MainActor @Observable
+final class Navigation {
+    var selection: SidebarItem?
+}
+
 /// App-wide state shared by the menu bar popover, the main window and the app delegate.
 @MainActor
 enum AppModel {
     static let queue: JobQueue = {
         let queue = JobQueue(settingsProvider: TranscriptionSettings.fromDefaults)
-        queue.onJobFinished = { Notifier.jobFinished($0) }
+        queue.onJobFinished = { Notifier.jobFinished(title: $0.title, state: $0.state, id: $0.id) }
         return queue
     }()
+
+    static let library: ConversationLibrary = {
+        let library = ConversationLibrary(settingsProvider: TranscriptionSettings.fromDefaults)
+        library.onJobFinished = { Notifier.jobFinished(title: $0.title, state: $0.state, id: $0.id) }
+        return library
+    }()
+
+    static let navigation = Navigation()
+
+    /// Accepts anything the user drops or chooses: media files, WhatsApp exports (folder or .zip)
+    /// and folders holding any mix of those, at any depth.
+    static func ingest(_ urls: [URL]) {
+        Task {
+            let result = await Task.detached { FolderScanner.scan(urls) }.value
+            var firstSelection: SidebarItem?
+            for chat in result.chats {
+                let job = library.add(chat)
+                firstSelection = firstSelection ?? .conversation(job.id)
+            }
+            if let job = queue.add(result.media).last {
+                firstSelection = firstSelection ?? .job(job.id)
+            }
+            if let firstSelection { navigation.selection = firstSelection }
+        }
+    }
 }
 
 enum Notifier {
@@ -44,31 +79,44 @@ enum Notifier {
     }
 
     @MainActor
-    static func jobFinished(_ job: TranscriptionJob) {
+    static func jobFinished(title: String, state: TranscriptionJob.State, id: UUID) {
+        switch state {
+        case .finished: post(id: id, heading: "Transcription ready", body: title)
+        case .failed(let message): post(id: id, heading: "Transcription failed", body: "\(title): \(message)")
+        default: break
+        }
+    }
+
+    @MainActor
+    static func jobFinished(title: String, state: ConversationJob.State, id: UUID) {
+        switch state {
+        case .ready: post(id: id, heading: "Conversation ready", body: title)
+        case .failed(let message): post(id: id, heading: "Import failed", body: "\(title): \(message)")
+        default: break
+        }
+    }
+
+    private static func post(id: UUID, heading: String, body: String) {
         guard available, UserDefaults.standard.object(forKey: DefaultsKey.notify) as? Bool ?? true else { return }
         let content = UNMutableNotificationContent()
-        switch job.state {
-        case .finished:
-            content.title = "Transcription ready"
-            content.body = job.title
-        case .failed(let message):
-            content.title = "Transcription failed"
-            content.body = "\(job.title): \(message)"
-        default: return
-        }
+        content.title = heading
+        content.body = body
         content.sound = .default
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: job.id.uuidString, content: content, trigger: nil))
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id.uuidString, content: content, trigger: nil))
     }
 }
 
 enum FilePicker {
+    /// Files, folders and WhatsApp exports (.zip) in one panel.
     @MainActor
-    static func chooseMedia() -> [URL] {
+    static func choose() -> [URL] {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.audio, .movie]
+        panel.allowedContentTypes = [.audio, .movie, .zip, .folder]
         panel.allowsMultipleSelection = true
-        panel.canChooseDirectories = false
-        panel.message = "Choose audio or video files to transcribe"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.message = "Choose audio, video, a WhatsApp export (.zip) or a folder"
+        panel.prompt = "Add"
         return panel.runModal() == .OK ? panel.urls : []
     }
 }

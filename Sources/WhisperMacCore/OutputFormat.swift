@@ -22,7 +22,7 @@ public enum OutputFormat: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    static func timestamp(_ seconds: Double, separator: String) -> String {
+    public static func timestamp(_ seconds: Double, separator: String) -> String {
         let totalMs = Int((max(0, seconds) * 1000).rounded())
         let h = totalMs / 3_600_000
         let m = (totalMs / 60_000) % 60

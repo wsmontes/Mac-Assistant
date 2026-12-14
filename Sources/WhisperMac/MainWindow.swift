@@ -3,48 +3,56 @@ import WhisperMacCore
 
 struct MainWindow: View {
     @Environment(JobQueue.self) private var queue
+    @Environment(ConversationLibrary.self) private var library
+    @Environment(Navigation.self) private var navigation
 
     var body: some View {
-        @Bindable var queue = queue
+        @Bindable var navigation = navigation
         NavigationSplitView {
-            List(selection: $queue.selection) {
-                ForEach(queue.jobs) { job in
-                    JobRow(job: job)
-                        .tag(job.id)
-                        .padding(.vertical, 2)
-                        .contextMenu {
-                            Button("Remove", role: .destructive) { queue.remove(job) }
-                                .disabled(job.state == .running)
+            List(selection: $navigation.selection) {
+                if !library.conversations.isEmpty {
+                    Section("Conversations") {
+                        ForEach(library.conversations) { job in
+                            ConversationRow(job: job)
+                                .tag(SidebarItem.conversation(job.id))
+                                .contextMenu {
+                                    Button("Remove", role: .destructive) { library.remove(job) }
+                                }
                         }
+                    }
+                }
+                if !queue.jobs.isEmpty {
+                    Section("Transcriptions") {
+                        ForEach(queue.jobs) { job in
+                            JobRow(job: job)
+                                .tag(SidebarItem.job(job.id))
+                                .contextMenu {
+                                    Button("Remove", role: .destructive) { queue.remove(job) }
+                                        .disabled(job.state == .running)
+                                }
+                        }
+                    }
                 }
             }
             .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 360)
             .overlay {
-                if queue.jobs.isEmpty {
+                if library.conversations.isEmpty && queue.jobs.isEmpty {
                     ContentUnavailableView {
-                        Label("No Transcriptions", systemImage: "waveform")
+                        Label("Nothing Yet", systemImage: "waveform")
                     } description: {
-                        Text("Drop an audio or video file here.")
+                        Text("Drop audio, video, a WhatsApp export or a folder.")
                     }
                 }
             }
         } detail: {
-            if let job = queue.jobs.first(where: { $0.id == queue.selection }) {
-                TranscriptView(job: job)
-            } else {
-                ContentUnavailableView {
-                    Label("Select a Transcription", systemImage: "text.alignleft")
-                } description: {
-                    Text("Press ⌘O or drop a file to start.")
-                }
-            }
+            detail
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button { queue.add(FilePicker.chooseMedia()) } label: {
-                    Label("Add Files", systemImage: "plus")
+                Button { AppModel.ingest(FilePicker.choose()) } label: {
+                    Label("Add", systemImage: "plus")
                 }
-                .help("Add audio or video files")
+                .help("Add files, a WhatsApp export or a folder")
             }
             ToolbarItem {
                 Button { queue.clearFinished() } label: {
@@ -54,10 +62,66 @@ struct MainWindow: View {
                 .disabled(!queue.jobs.contains { $0.state != .queued && $0.state != .running })
             }
         }
-        .frame(minWidth: 680, minHeight: 420)
+        .frame(minWidth: 720, minHeight: 440)
         .dropDestination(for: URL.self) { urls, _ in
-            queue.add(urls)
+            AppModel.ingest(urls)
             return !urls.isEmpty
+        }
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        switch navigation.selection {
+        case .conversation(let id):
+            if let job = library.conversations.first(where: { $0.id == id }) { ConversationView(job: job) } else { placeholder }
+        case .job(let id):
+            if let job = queue.jobs.first(where: { $0.id == id }) { TranscriptView(job: job) } else { placeholder }
+        case nil:
+            placeholder
+        }
+    }
+
+    private var placeholder: some View {
+        ContentUnavailableView {
+            Label("Select an Item", systemImage: "text.alignleft")
+        } description: {
+            Text("Press ⌘O or drop files to start.")
+        }
+    }
+}
+
+struct ConversationRow: View {
+    let job: ConversationJob
+
+    var body: some View {
+        HStack(spacing: 10) {
+            icon.frame(width: 18, height: 18)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(job.title).lineLimit(1).truncationMode(.middle)
+                Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var icon: some View {
+        switch job.state {
+        case .queued: Image(systemName: "clock").foregroundStyle(.secondary)
+        case .loading, .transcribing: ProgressView().controlSize(.small)
+        case .ready: Image(systemName: "bubble.left.and.text.bubble.right").foregroundStyle(.tint)
+        case .failed: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+        }
+    }
+
+    private var subtitle: String {
+        switch job.state {
+        case .queued: "Waiting"
+        case .loading: "Reading export…"
+        case .transcribing(let done, let total): "Transcribing \(done + 1) of \(total)"
+        case .ready: "\(job.chat?.messages.count ?? 0) messages"
+        case .failed(let message): message
         }
     }
 }
@@ -112,8 +176,7 @@ struct TranscriptView: View {
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(.secondary)
                             .frame(width: 48, alignment: .trailing)
-                        Text(segment.text)
-                            .textSelection(.enabled)
+                        Text(segment.text).textSelection(.enabled)
                     }
                 }
             }

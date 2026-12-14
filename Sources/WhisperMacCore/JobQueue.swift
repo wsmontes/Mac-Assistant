@@ -28,7 +28,6 @@ public final class JobQueue {
     /// Newest first, which is the order the UI shows.
     public private(set) var jobs: [TranscriptionJob] = []
     public private(set) var current: TranscriptionJob?
-    public var selection: TranscriptionJob.ID?
 
     public var settingsProvider: () -> TranscriptionSettings
     public var engineFactory: (TranscriptionSettings) -> TranscriptionEngine
@@ -45,24 +44,25 @@ public final class JobQueue {
         self.engineFactory = engineFactory
     }
 
-    public func add(_ urls: [URL]) {
+    @discardableResult
+    public func add(_ urls: [URL]) -> [TranscriptionJob] {
+        var created: [TranscriptionJob] = []
         for url in urls where url.isFileURL {
             let job = TranscriptionJob(fileURL: url)
             jobs.insert(job, at: 0)
-            selection = job.id
+            created.append(job)
         }
         pump()
+        return created
     }
 
     public func remove(_ job: TranscriptionJob) {
         guard job.state != .running else { return }
         jobs.removeAll { $0.id == job.id }
-        if selection == job.id { selection = nil }
     }
 
     public func clearFinished() {
         jobs.removeAll { $0.state != .queued && $0.state != .running }
-        if let selection, !jobs.contains(where: { $0.id == selection }) { self.selection = nil }
     }
 
     private func pump() {

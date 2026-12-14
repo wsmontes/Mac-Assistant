@@ -5,25 +5,27 @@ import WhisperMacCore
 struct WhisperMacApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var queue = AppModel.queue
+    @State private var library = AppModel.library
+    @State private var navigation = AppModel.navigation
 
     var body: some Scene {
         MenuBarExtra {
-            MenuBarView().environment(queue)
+            MenuBarView().environment(queue).environment(library).environment(navigation)
         } label: {
             Image(systemName: "waveform")
-                .symbolEffect(.variableColor.iterative, isActive: queue.isRunning)
+                .symbolEffect(.variableColor.iterative, isActive: queue.isRunning || library.current != nil)
                 .accessibilityLabel("Whisper Mac")
         }
         .menuBarExtraStyle(.window)
 
         Window("Whisper Mac", id: "main") {
-            MainWindow().environment(queue)
+            MainWindow().environment(queue).environment(library).environment(navigation)
         }
         .defaultSize(width: 820, height: 520)
         .launchedHidden()
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("Open…") { queue.add(FilePicker.chooseMedia()) }
+                Button("Open…") { AppModel.ingest(FilePicker.choose()) }
                     .keyboardShortcut("o")
             }
         }
@@ -42,7 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Files opened from Finder ("Open With", drop on the app icon) go straight to the queue.
     func application(_ application: NSApplication, open urls: [URL]) {
-        Task { @MainActor in AppModel.queue.add(urls) }
+        Task { @MainActor in AppModel.ingest(urls) }
     }
 
     func applyDockPolicy() {
