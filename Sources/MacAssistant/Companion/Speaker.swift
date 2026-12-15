@@ -18,7 +18,8 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         guard !clean.isEmpty else { return }
         let utterance = AVSpeechUtterance(string: clean)
         if let language = NLLanguageRecognizer.dominantLanguage(for: clean)?.rawValue {
-            utterance.voice = AVSpeechSynthesisVoice(language: language == "pt" ? "pt-BR" : language)
+            let preferred = language == "pt" ? "pt-BR" : (language == "en" ? "en-US" : language)
+            utterance.voice = AVSpeechSynthesisVoice(language: preferred) ?? AVSpeechSynthesisVoice(language: language)
         }
         isSpeaking = true
         synthesizer.speak(utterance)

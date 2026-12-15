@@ -1,0 +1,5 @@
+# OMP settings that apply only inside Mac Assistant (passed with --config). The user's own OMP configuration is not touched.
+advisor:
+  # The advisor reviews while the assistant works. Its notes often arrive after the answer is done, and by default any concern
+  # reopens it: the user then got a finished answer with a reply to the advisor glued to its end. Only blockers may do that.
+  continueSeverity: blocker

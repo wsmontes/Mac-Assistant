@@ -15,7 +15,8 @@ let package = Package(
     targets: [
         .target(
             name: "AssistantCore",
-            dependencies: [.product(name: "WhisperKit", package: "WhisperKit")]
+            dependencies: [.product(name: "WhisperKit", package: "WhisperKit")],
+            linkerSettings: [.linkedLibrary("sqlite3")]
         ),
         .executableTarget(name: "MacAssistant", dependencies: ["AssistantCore"]),
         // Tool server the assistant (OMP) talks to over MCP. Runs as its own process, inside the app bundle.

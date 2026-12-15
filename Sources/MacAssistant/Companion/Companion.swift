@@ -46,6 +46,10 @@ final class Companion {
     }
 
     func start() {
+        if let issue = tasks.taskStorageError {
+            Notifier.post(id: UUID(), heading: "Task history unavailable", body: issue)
+        }
+        tasks.activate()
         Task { await bridge.start() }
         // Cheap local checks every few seconds. The model is only called when a routine is due or the user speaks.
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in

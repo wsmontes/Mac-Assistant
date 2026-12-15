@@ -154,9 +154,9 @@ struct TaskBubble: View {
                         .contentTransition(.opacity)
                 }
                 Group {
-                    if task.isRunning {
+                    if task.isRunning || task.isQueued {
                         Button { task.stop() } label: { Image(systemName: "stop.circle.fill").font(.system(size: 16)).foregroundStyle(.tertiary) }
-                            .help("Stop this task")
+                            .help(task.isQueued ? "Remove from the queue" : "Stop this task")
                     } else {
                         Button { task.dismissed = true } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 16)).foregroundStyle(.tertiary) }
                             .help("Dismiss")

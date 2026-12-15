@@ -207,20 +207,19 @@ public struct ExtensionStore: Sendable {
 
     @discardableResult
     private func git(_ arguments: [String]) throws -> String {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-        process.arguments = ["-C", root.path, "-c", "user.name=Mac Assistant", "-c", "user.email=assistant@localhost", "-c", "commit.gpgsign=false"] + arguments
-        let out = Pipe(), err = Pipe()
-        process.standardOutput = out
-        process.standardError = err
-        try process.run()
-        let data = out.fileHandleForReading.readDataToEndOfFile()
-        let errData = err.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else {
-            throw ExtensionError.failed("git \(arguments.first ?? ""): \(String(decoding: errData, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))")
+        let output = try ProcessRunner.runSync(
+            executable: URL(fileURLWithPath: "/usr/bin/git"),
+            arguments: ["-C", root.path, "-c", "core.hooksPath=/dev/null", "-c", "user.name=Mac Assistant",
+                        "-c", "user.email=assistant@localhost", "-c", "commit.gpgsign=false"] + arguments,
+            timeout: 60,
+            maxOutputBytes: 2_000_000
+        )
+        if output.timedOut { throw ExtensionError.failed("git \(arguments.first ?? "") timed out.") }
+        guard output.terminationStatus == 0 else {
+            let message = output.combinedText.trimmingCharacters(in: .whitespacesAndNewlines)
+            throw ExtensionError.failed("git \(arguments.first ?? ""): \(message)")
         }
-        return String(decoding: data, as: UTF8.self)
+        return output.stdoutText
     }
 
     // MARK: Running tools
@@ -233,53 +232,45 @@ public struct ExtensionStore: Sendable {
 
         var command = tool.command
         let local = info.directory.appendingPathComponent(command[0])
-        let process = Process()
+        let executableURL: URL
         if command[0].contains("/") || FileManager.default.fileExists(atPath: local.path) {
-            process.executableURL = command[0].hasPrefix("/") ? URL(fileURLWithPath: command[0]) : local
+            executableURL = command[0].hasPrefix("/") ? URL(fileURLWithPath: command[0]) : local
             command.removeFirst()
         } else {
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+            executableURL = URL(fileURLWithPath: "/usr/bin/env")
         }
-        process.arguments = command
-        process.currentDirectoryURL = info.directory
         let data = dataDirectory(for: id)
         try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
-        process.environment = [
+        let environment = [
             "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "HOME": NSHomeDirectory(), "LANG": "en_US.UTF-8",
             "ASSISTANT_EXTENSION_DIR": info.directory.path, "ASSISTANT_DATA_DIR": data.path,
         ]
-        let stdin = Pipe(), stdout = Pipe(), stderr = Pipe()
-        process.standardInput = stdin
-        process.standardOutput = stdout
-        process.standardError = stderr
-
         let timeout = Double(tool.timeoutSeconds ?? 60)
-        return try await withCheckedThrowingContinuation { continuation in
-            DispatchQueue.global().async {
-                do { try process.run() } catch {
-                    continuation.resume(throwing: ExtensionError.failed("Could not start \(tool.command[0]): \(error.localizedDescription)"))
-                    return
-                }
-                let killer = DispatchWorkItem { if process.isRunning { process.terminate() } }
-                DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: killer)
-                if let payload = try? JSONEncoder().encode(input) { try? stdin.fileHandleForWriting.write(contentsOf: payload) }
-                try? stdin.fileHandleForWriting.close()
-                let outData = stdout.fileHandleForReading.readDataToEndOfFile()
-                let errData = stderr.fileHandleForReading.readDataToEndOfFile()
-                process.waitUntilExit()
-                killer.cancel()
-
-                if process.terminationReason == .uncaughtSignal {
-                    continuation.resume(throwing: ExtensionError.failed("\(name) did not finish within \(Int(timeout)) seconds."))
-                } else if process.terminationStatus != 0 {
-                    let message = String(decoding: errData, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-                    continuation.resume(throwing: ExtensionError.failed(message.isEmpty ? "\(name) exited with status \(process.terminationStatus)." : String(message.suffix(1500))))
-                } else if let value = try? JSONDecoder().decode(JSONValue.self, from: outData) {
-                    continuation.resume(returning: value)
-                } else {
-                    continuation.resume(returning: ["text": .string(String(decoding: outData, as: UTF8.self))])
-                }
-            }
+        let payload = (try? JSONEncoder().encode(input)) ?? Data("{}".utf8)
+        let output: ProcessOutput
+        do {
+            output = try await ProcessRunner.run(
+                executable: executableURL,
+                arguments: command,
+                directory: info.directory,
+                environment: environment,
+                stdin: payload,
+                timeout: timeout,
+                maxOutputBytes: 4_000_000
+            )
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw ExtensionError.failed("Could not start \(tool.command[0]): \(error.localizedDescription)")
         }
+        if output.timedOut {
+            throw ExtensionError.failed("\(name) did not finish within \(Int(timeout)) seconds.")
+        }
+        if output.terminationStatus != 0 {
+            let message = output.stderrText.trimmingCharacters(in: .whitespacesAndNewlines)
+            throw ExtensionError.failed(message.isEmpty ? "\(name) exited with status \(output.terminationStatus)." : String(message.suffix(1500)))
+        }
+        if let value = try? JSONDecoder().decode(JSONValue.self, from: output.stdout) { return value }
+        return ["text": .string(output.stdoutText)]
     }
 }

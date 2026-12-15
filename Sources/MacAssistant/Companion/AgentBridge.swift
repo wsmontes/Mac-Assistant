@@ -58,12 +58,20 @@ final class AgentBridge {
 
     // MARK: Tools
 
+    private nonisolated static func owns(_ bridge: AgentBridge, _ number: Int, _ agent: String) async -> Bool {
+        await MainActor.run {
+            if let task = bridge.tasks.task(number) { return AgentScope.canAccess(taskOrigin: task.origin, agent: agent) }
+            return AgentScope.canAccess(taskOrigin: bridge.tasks.persistedOrigin(number), agent: agent)
+        }
+    }
+
     private nonisolated static func call(_ bridge: AgentBridge?, _ name: String, _ args: JSONValue) async -> JSONValue {
         guard let bridge else { return ["error": "Mac Assistant is shutting down."] }
+        let agent = clean(args["from"]?.string)
         switch name {
         case "ask":
             guard let prompt = args["prompt"]?.string, !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return ["error": "prompt is required"] }
-            let origin = clean(args["from"]?.string)
+            let origin = agent
             let title = args["title"]?.string
             let started = await MainActor.run {
                 bridge.tasks.execute("task_start", .object(["instructions": .string(prompt), "title": title.map { .string($0) } ?? .null, "origin": .string(origin)]))
@@ -72,13 +80,17 @@ final class AgentBridge {
             guard started["error"] == nil, patience > 0, let number = started["number"]?.int else { return started }
             return await wait(bridge, number: number, seconds: patience)
         case "tasks":
-            return await MainActor.run { bridge.tasks.execute("task_list", [:]) }
+            let all = await MainActor.run { bridge.tasks.execute("task_list", [:]) }
+            return .array((all.array ?? []).filter { AgentScope.canAccess(taskOrigin: $0["origin"]?.string, agent: agent) })
         case "task_result":
+            guard let number = args["number"]?.int, await owns(bridge, number, agent) else { return ["error": "No such task in your scope."] }
             return await MainActor.run { bridge.tasks.execute("task_result", args) }
         case "task_wait":
             guard let number = args["number"]?.int else { return ["error": "number is required"] }
+            guard await owns(bridge, number, agent) else { return ["error": "No such task in your scope."] }
             return await wait(bridge, number: number, seconds: min(max(args["seconds"]?.int ?? 60, 1), 600))
         case "task_steer", "task_stop":
+            guard let number = args["number"]?.int, await owns(bridge, number, agent) else { return ["error": "No such task in your scope."] }
             return await MainActor.run { bridge.tasks.execute(name, args) }
         case "notify":
             let title = args["title"]?.string ?? "Mac Assistant"
@@ -90,11 +102,13 @@ final class AgentBridge {
             return ["status": "spoken"]
         case "remember":
             guard let text = args["text"]?.string, !text.isEmpty else { return ["error": "text is required"] }
-            guard let note = try? MemoryStore().remember(text, tags: args["tags"]?.array?.compactMap(\.string) ?? []) else { return ["error": "could not save"] }
-            return ["saved": true, "id": .string(note.id)]
+            let origin = "agent:" + agent
+            guard let note = try? MemoryStore().remember(text, tags: args["tags"]?.array?.compactMap(\.string) ?? [], origin: origin) else { return ["error": "could not save"] }
+            return ["saved": true, "id": .string(note.id), "origin": .string(note.origin)]
         case "recall":
             return .array(MemoryStore().search(args["query"]?.string ?? "", limit: args["limit"]?.int ?? 10).map {
-                ["id": .string($0.id), "text": .string($0.text), "tags": .array($0.tags.map { .string($0) })]
+                ["id": .string($0.id), "text": .string($0.text), "tags": .array($0.tags.map { .string($0) }),
+                 "origin": .string($0.origin)]
             })
         default:
             return ["error": .string("Unknown tool: \(name)")]
@@ -108,7 +122,7 @@ final class AgentBridge {
             let result = await MainActor.run { bridge.tasks.execute("task_result", ["number": .number(Double(number))]) }
             guard result["error"] == nil else { return result }
             let state = result["state"]?.string ?? ""
-            if state != "running" { return result }
+            if !["running", "queued", "waiting_for_approval"].contains(state) { return result }
             if Date() >= deadline {
                 let doing = await MainActor.run { bridge.tasks.task(number)?.line ?? "" }
                 return ["number": .number(Double(number)), "state": "running", "doing": .string(doing),
@@ -119,8 +133,7 @@ final class AgentBridge {
     }
 
     private nonisolated static func clean(_ name: String?) -> String {
-        let trimmed = (name ?? "").lowercased().filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == " " }.prefix(24)
-        return trimmed.isEmpty ? "external" : String(trimmed)
+        AgentScope.normalize(name)
     }
 
     private static let tools: [JSONValue] = {
@@ -136,17 +149,24 @@ final class AgentBridge {
                   "title": ["type": "string", "description": "Three to six words naming the task."],
                   "wait_seconds": ["type": "integer", "description": "Wait this long for the result (0 to 600). Default 0: return at once."]],
                  required: ["prompt"]),
-            tool("tasks", "List Mac Assistant's tasks with their state and what each is doing."),
-            tool("task_result", "State and result of a task.", ["number": number], required: ["number"]),
-            tool("task_wait", "Wait for a task to finish, up to a number of seconds.", ["number": number, "seconds": ["type": "integer", "description": "1 to 600. Default 60."]], required: ["number"]),
-            tool("task_steer", "Change a task that is running or finished: it continues from your new instruction, keeping what it learned.",
-                 ["number": number, "instruction": ["type": "string", "description": "The full new instruction."]], required: ["number", "instruction"]),
-            tool("task_stop", "Stop a running task.", ["number": number], required: ["number"]),
+            tool("tasks", "List the tasks you created (scoped by your 'from' identity), with their state and what each is doing.",
+                 ["from": ["type": "string", "description": "Your agent name. Same value used in ask."]]),
+            tool("task_result", "State and result of one of your tasks.",
+                 ["number": number, "from": ["type": "string", "description": "Your agent name."]], required: ["number"]),
+            tool("task_wait", "Wait for one of your tasks to finish, up to a number of seconds.",
+                 ["number": number, "seconds": ["type": "integer", "description": "1 to 600. Default 60."],
+                  "from": ["type": "string", "description": "Your agent name."]], required: ["number"]),
+            tool("task_steer", "Change one of your tasks that is running or finished: it continues from your new instruction, keeping what it learned.",
+                 ["number": number, "instruction": ["type": "string", "description": "The full new instruction."],
+                  "from": ["type": "string", "description": "Your agent name."]], required: ["number", "instruction"]),
+            tool("task_stop", "Stop one of your running or queued tasks.",
+                 ["number": number, "from": ["type": "string", "description": "Your agent name."]], required: ["number"]),
             tool("notify", "Show the user a macOS notification.", ["title": ["type": "string"], "body": ["type": "string"]], required: ["body"]),
             tool("speak", "Say something aloud to the user through Mac Assistant's voice. Use sparingly.", ["text": ["type": "string"]], required: ["text"]),
-            tool("remember", "Save a durable fact or preference about the user in Mac Assistant's memory, which every agent can read. Never save secrets.",
-                 ["text": ["type": "string"], "tags": ["type": "array", "items": ["type": "string"]]], required: ["text"]),
-            tool("recall", "Search Mac Assistant's memory about the user. An empty query returns the newest.",
+            tool("remember", "Save a durable fact or preference about the user in Mac Assistant's memory, which every agent can read. The origin records your agent name. Never save secrets.",
+                 ["text": ["type": "string"], "tags": ["type": "array", "items": ["type": "string"]],
+                  "from": ["type": "string", "description": "Your agent name, stored as the memory origin."]], required: ["text"]),
+            tool("recall", "Search Mac Assistant's memory about the user, with each note's origin. An empty query returns the newest.",
                  ["query": ["type": "string"], "limit": ["type": "integer"]]),
         ]
     }()

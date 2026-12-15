@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreAudio
 import NaturalLanguage
 import AppKit
 import AssistantCore
@@ -31,6 +32,7 @@ final class VoiceController {
 
     private let engine = AVAudioEngine()
     private let speaker = Speaker()
+    private var configObserver: NSObjectProtocol?
     private let config: ConfigStore
     private let agent: AgentSession
     private let transcriber = LocalTranscriber()
@@ -38,6 +40,10 @@ final class VoiceController {
     private var captured: [Float] = []
     private var preRoll: [[Float]] = []
     private var sampleRate = 16_000.0
+    private var transcriptionTask: Task<Void, Never>?
+    private var transcriptionGeneration = 0
+    /// Utterances that finished while the previous one was still being transcribed. Their audio is kept in order.
+    private var queuedUtterances: [(samples: [Float], rate: Double, whileSpeaking: Bool)] = []
     /// Spoken delegations run here, side by side, so the assistant is never tied up with one thing.
     var tasks: TaskCenter?
     /// Lines waiting for a gap: the assistant does not talk over the user.
@@ -84,15 +90,28 @@ final class VoiceController {
 
     func stop() {
         guard isListening || state == .needsPermission else { return }
+        if let observer = configObserver { NotificationCenter.default.removeObserver(observer); configObserver = nil }
+        transcriptionGeneration += 1
+        transcriptionTask?.cancel()
+        transcriptionTask = nil
+        queuedUtterances.removeAll()
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         speaker.stop()
         captured = []
+        preRoll = []
+        gate.reset()
         state = .off
     }
 
     private func begin() {
         let input = engine.inputNode
+        // macOS may route the default input to Bluetooth headphones whose microphone delivers silence
+        // (AirPods with A2DP active). Keep the built-in microphone for listening while they stay the output.
+        if let device = Self.builtInFallbackInput(), let unit = input.audioUnit {
+            var id = device
+            AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &id, UInt32(MemoryLayout<AudioObjectID>.size))
+        }
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0 else { state = .needsPermission; return }
         sampleRate = format.sampleRate
@@ -109,7 +128,58 @@ final class VoiceController {
         } catch {
             input.removeTap(onBus: 0)
             state = .needsPermission
+            return
         }
+        if configObserver == nil {
+            configObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.restartEngineIfListening() }
+            }
+        }
+    }
+
+    /// Restarts the capture so it follows a changed default input (headphones connected, device unplugged).
+    private func restartEngineIfListening() {
+        guard state == .listening || state == .hearing else { return }
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        captured = []
+        preRoll = []
+        gate.reset()
+        begin()
+    }
+
+    /// Returns a built-in microphone when the system default input is a Bluetooth device that does not
+    /// capture audio on this Mac; nil means keep the system default.
+    private static func builtInFallbackInput() -> AudioObjectID? {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var current = AudioObjectID(0)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &current) == noErr, current != 0 else { return nil }
+        guard transportType(current) == kAudioDeviceTransportTypeBluetooth || transportType(current) == kAudioDeviceTransportTypeBluetoothLE else { return nil }
+        var devicesAddress = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDevices, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var devicesSize: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &devicesAddress, 0, nil, &devicesSize) == noErr else { return nil }
+        let count = Int(devicesSize) / MemoryLayout<AudioObjectID>.size
+        var devices = [AudioObjectID](repeating: 0, count: count)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &devicesAddress, 0, nil, &devicesSize, &devices) == noErr else { return nil }
+        return devices.first { $0 != current && transportType($0) == kAudioDeviceTransportTypeBuiltIn && hasInputStreams($0) }
+    }
+
+    private static func transportType(_ device: AudioObjectID) -> UInt32 {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyTransportType, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var value: UInt32 = 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        return AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr ? value : 0
+    }
+
+    private static func hasInputStreams(_ device: AudioObjectID) -> Bool {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyStreamConfiguration, mScope: kAudioObjectPropertyScopeInput, mElement: kAudioObjectPropertyElementMain)
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(device, &address, 0, nil, &size) == noErr, size > 0 else { return false }
+        let memory = UnsafeMutableRawPointer.allocate(byteCount: Int(size), alignment: MemoryLayout<AudioBufferList>.alignment)
+        defer { memory.deallocate() }
+        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, memory) == noErr else { return false }
+        return memory.bindMemory(to: AudioBufferList.self, capacity: 1).pointee.mNumberBuffers > 0
     }
 
     /// How far above the room's own noise a sound must be to count as speech.
@@ -122,7 +192,8 @@ final class VoiceController {
 
     private func consume(_ samples: [Float], level: Float) {
         // While the assistant talks, the microphone would hear it, so only a stop command is listened for.
-        guard state == .listening || state == .hearing || state == .speaking else { return }
+        // While a previous utterance is being transcribed, new speech is still gated and queued, never dropped.
+        guard state == .listening || state == .hearing || state == .speaking || state == .transcribing else { return }
         self.level = self.level * 0.6 + min(level * 12, 1) * 0.4
         let seconds = Double(samples.count) / sampleRate
         // Learn how loud this room is when nobody is talking, so a quiet voice in a quiet room is still heard.
@@ -156,31 +227,44 @@ final class VoiceController {
         Self.debug("utterance \(String(format: "%.1f", Double(samples.count) / sampleRate))s languages=\(Locale.preferredLanguages)")
         let wasSpeaking = speaker.isSpeaking || utteranceOverlappedSpeech
         utteranceOverlappedSpeech = false
-        state = .transcribing
         let rate = sampleRate
+        if state == .transcribing {
+            // Preserve the audio and transcribe it next, instead of discarding speech that arrived during processing.
+            queuedUtterances.append((samples, rate, wasSpeaking))
+            Self.debug("queued utterance while transcribing, pending=\(queuedUtterances.count)")
+            return
+        }
+        startTranscription(samples: samples, rate: rate, wasSpeaking: wasSpeaking)
+    }
+
+    private func startTranscription(samples: [Float], rate: Double, wasSpeaking: Bool) {
+        state = .transcribing
         let configured = config.string("voice.language")
         let inConversation = Date() < conversationUntil
         let matcher = WakeWordMatcher(phrases: config.strings("voice.wakePhrases"))
         let hints = matcher.phrases.map { $0.capitalized }
-        // Apple's engine has no language detection, so "auto" tries the user's own languages, the last one that worked first.
-        var languages: [String?] = [configured == "auto" ? nil : configured]
+        // Apple's engine has no language detection, so "auto" tries the user's own languages (Portuguese and
+        // English included), with the last one that worked first.
+        var languages: [String?] = configured == "auto" ? [] : [configured]
         if configured == "auto" {
-            var codes: [String] = []
-            for id in Locale.preferredLanguages {
-                let code = Locale(identifier: id).language.languageCode?.identifier ?? id
-                if !codes.contains(code) { codes.append(code) }
-            }
+            var codes = WakeWordMatcher.preferredLanguages(Locale.preferredLanguages, maxCount: 3)
             if let last = lastLanguage, let index = codes.firstIndex(of: last) { codes.remove(at: index); codes.insert(last, at: 0) }
-            languages = codes.prefix(2).map { Optional($0) }
+            languages = codes.prefix(3).map { Optional($0) }
         }
-        Task {
+        transcriptionGeneration += 1
+        let generation = transcriptionGeneration
+        transcriptionTask?.cancel()
+        transcriptionTask = Task { [weak self] in
+            guard let self else { return }
             var best = ""
             var bestLanguage: String?
             var bestLooksRight = false
             var failure: String?
             for language in languages {
+                if Task.isCancelled || generation != self.transcriptionGeneration || self.state == .off { return }
                 do {
-                    let text = try await transcriber.transcribe(samples: samples, sampleRate: rate, language: language, hints: hints).trimmingCharacters(in: .whitespacesAndNewlines)
+                    let text = try await self.transcriber.transcribe(samples: samples, sampleRate: rate, language: language, hints: hints).trimmingCharacters(in: .whitespacesAndNewlines)
+                    if Task.isCancelled || generation != self.transcriptionGeneration || self.state == .off { return }
                     Self.debug("lang=\(language ?? "nil") heard=\"\(text)\" match=\(matcher.match(text))")
                     // Without a wake phrase to go on, keep the reading whose text really is in the language it was decoded as.
                     let spokenAs = language.flatMap { NLLanguage(rawValue: $0) }
@@ -188,20 +272,35 @@ final class VoiceController {
                     if !text.isEmpty, best.isEmpty || (looksRight && !bestLooksRight) { best = text; bestLanguage = language; bestLooksRight = looksRight }
                     if matcher.match(text) != .ignored || WakeWordMatcher.isStop(text) { best = text; bestLanguage = language; break }
                     if inConversation, !text.isEmpty { break }
+                } catch is CancellationError {
+                    return
                 } catch {
+                    if Task.isCancelled || generation != self.transcriptionGeneration || self.state == .off { return }
                     Self.debug("lang=\(language ?? "nil") ERROR \(error.localizedDescription.prefix(200))")
                     failure = error.localizedDescription.split(separator: "\n").first.map(String.init) ?? "Transcription failed."
                 }
             }
-            if best.isEmpty, let failure { issue = failure } else if !best.isEmpty { issue = nil; lastLanguage = bestLanguage }
-            handle(best, whileSpeaking: wasSpeaking)
+            guard !Task.isCancelled, generation == self.transcriptionGeneration, self.state != .off else { return }
+            if best.isEmpty, let failure { self.issue = failure } else if !best.isEmpty { self.issue = nil; self.lastLanguage = bestLanguage }
+            self.handle(best, whileSpeaking: wasSpeaking)
         }
+    }
+
+    private func nextQueuedUtterance() -> (samples: [Float], rate: Double, whileSpeaking: Bool)? {
+        guard state != .off, !queuedUtterances.isEmpty else { return nil }
+        return queuedUtterances.removeFirst()
     }
 
     private func handle(_ text: String, whileSpeaking: Bool) {
         defer {
-            if state == .transcribing { state = speaker.isSpeaking ? .speaking : .listening }
-            pump()
+            if state != .off {
+                if let next = nextQueuedUtterance() {
+                    startTranscription(samples: next.samples, rate: next.rate, wasSpeaking: next.whileSpeaking)
+                } else if state == .transcribing {
+                    state = speaker.isSpeaking ? .speaking : .listening
+                    pump()
+                }
+            }
         }
         let spoken = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !spoken.isEmpty else { return }
@@ -343,6 +442,7 @@ final class VoiceController {
 /// Transcribes short utterances on this Mac only, so always-on listening never uploads audio.
 actor LocalTranscriber {
     func transcribe(samples: [Float], sampleRate: Double, language: String?, hints: [String] = []) async throws -> String {
+        try Task.checkCancellation()
         guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false),
               let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)) else { return "" }
         buffer.frameLength = AVAudioFrameCount(samples.count)
@@ -354,6 +454,7 @@ actor LocalTranscriber {
             try file.write(from: buffer)
         }
         if UserDefaults.standard.bool(forKey: "voiceDebug") { Self.keepForDebugging(url) }
+        try Task.checkCancellation()
         var settings = await MainActor.run { TranscriptionSettings.fromDefaults() }
         if settings.engine == .api { settings.engine = EngineID.apple.isAvailable ? .apple : .whisper }
         if let language { settings.language = language }
@@ -363,6 +464,7 @@ actor LocalTranscriber {
         } else {
             segments = try await Engines.make(settings).transcribe(fileURL: url, language: settings.languageCode)
         }
+        try Task.checkCancellation()
         return segments.map(\.text).joined(separator: " ")
     }
 

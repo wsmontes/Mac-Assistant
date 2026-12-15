@@ -24,6 +24,7 @@ struct MacAssistantApp: App {
         }
         .defaultSize(width: 1000, height: 660)
         .launchedHidden()
+        .ignoresLinks()
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Attach Files…") { composer.attach(FilePicker.choose()); navigation.selection = .assistant }
@@ -38,6 +39,7 @@ struct MacAssistantApp: App {
         }
         .windowResizability(.contentSize)
         .launchedHidden()
+        .ignoresLinks()
 
         Settings {
             SettingsView().environment(agent)
@@ -68,6 +70,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Opening the app again (Finder, Spotlight, the Dock) while it runs means the user wants to see it.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        Task { @MainActor in AppModel.navigation.windowRequest += 1 }
+        return false
+    }
+
     func applyDockPolicy() {
         let show = UserDefaults.standard.bool(forKey: DefaultsKey.showInDock)
         NSApp.setActivationPolicy(show ? .regular : .accessory)
@@ -75,6 +83,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 private extension Scene {
+    /// The assistant speaks, notifies and shows cards by sending this app `macassistant://` links. SwiftUI opens a window for
+    /// every link unless told not to. Links still reach `AppDelegate`, which opens the window when one asks for it.
+    func ignoresLinks() -> some Scene { handlesExternalEvents(matching: []) }
+
     /// A menu bar app should not open its window at launch. The API exists from macOS 15.
     func launchedHidden() -> some Scene {
         if #available(macOS 15.0, *) {

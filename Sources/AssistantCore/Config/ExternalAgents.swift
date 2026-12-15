@@ -61,36 +61,23 @@ public enum ExternalAgents {
     public static func ask(_ profile: AgentProfile, prompt: String, directory: URL?) async throws -> String {
         guard profile.enabled else { throw ConfigError.invalid("\(profile.id) is disabled.") }
         guard let executable = locate(profile.executable) else { throw ConfigError.invalid("\(profile.executable) is not installed.") }
-        let process = Process()
-        process.executableURL = executable
-        process.arguments = profile.arguments.map { $0.replacingOccurrences(of: "{prompt}", with: prompt) }
-        process.currentDirectoryURL = directory ?? FileManager.default.homeDirectoryForCurrentUser
         var environment = ProcessInfo.processInfo.environment
         environment["PATH"] = (["\(NSHomeDirectory())/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"] + (environment["PATH"]?.split(separator: ":").map(String.init) ?? [])).joined(separator: ":")
-        process.environment = environment
-        let out = Pipe()
-        process.standardOutput = out
-        process.standardError = FileHandle.nullDevice
-        process.standardInput = FileHandle.nullDevice
-        let collector = OutputCollector()
-        out.fileHandleForReading.readabilityHandler = { handle in collector.append(handle.availableData) }
-        try process.run()
-        let deadline = Date().addingTimeInterval(Double(profile.timeoutSeconds))
-        while process.isRunning {
-            if Date() > deadline {
-                process.terminate()
-                out.fileHandleForReading.readabilityHandler = nil
-                throw ConfigError.invalid("\(profile.id) did not finish within \(profile.timeoutSeconds) s.")
-            }
-            try await Task.sleep(nanoseconds: 200_000_000)
+        let output = try await ProcessRunner.run(
+            executable: executable,
+            arguments: profile.arguments.map { $0.replacingOccurrences(of: "{prompt}", with: prompt) },
+            directory: directory ?? FileManager.default.homeDirectoryForCurrentUser,
+            environment: environment,
+            timeout: Double(max(profile.timeoutSeconds, 1)),
+            maxOutputBytes: 2_000_000
+        )
+        if output.timedOut { throw ConfigError.invalid("\(profile.id) did not finish within \(profile.timeoutSeconds) s.") }
+        let stdout = output.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard output.terminationStatus == 0 else {
+            let details = output.combinedText.trimmingCharacters(in: .whitespacesAndNewlines)
+            throw ConfigError.invalid("\(profile.id) exited with status \(output.terminationStatus). \(details.isEmpty ? "" : String(details.suffix(500)))")
         }
-        out.fileHandleForReading.readabilityHandler = nil
-        collector.append(out.fileHandleForReading.readDataToEndOfFile())
-        let text = collector.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard process.terminationStatus == 0 else {
-            throw ConfigError.invalid("\(profile.id) exited with status \(process.terminationStatus). \(String(text.suffix(500)))")
-        }
-        return text
+        return stdout
     }
 
     /// The agent's own setup files that exist, with their contents (capped), so the assistant can learn its rules.
@@ -106,14 +93,4 @@ public enum ExternalAgents {
         }
         return found
     }
-}
-
-private final class OutputCollector: @unchecked Sendable {
-    private let lock = NSLock()
-    private var data = Data()
-    func append(_ chunk: Data) {
-        lock.lock(); defer { lock.unlock() }
-        if data.count < 400_000 { data.append(chunk) }
-    }
-    var text: String { lock.lock(); defer { lock.unlock() }; return String(decoding: data, as: UTF8.self) }
 }

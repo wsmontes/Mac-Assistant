@@ -111,4 +111,18 @@ public struct WakeWordMatcher: Sendable {
     public static func isStop(_ transcript: String) -> Bool {
         ["para", "pare", "stop", "cancela", "cancelar", "cala a boca", "silencio", "chega"].contains(normalize(transcript))
     }
+
+    /// Candidate recognition languages, Portuguese and English first when present in the user's preferences,
+    /// followed by a safe fallback so short bilingual commands are still understood.
+    public static func preferredLanguages(_ identifiers: [String], maxCount: Int = 3) -> [String] {
+        var codes: [String] = []
+        for identifier in identifiers {
+            let code = Locale(identifier: identifier).language.languageCode?.identifier ?? identifier
+            if !code.isEmpty, !codes.contains(code) { codes.append(code) }
+        }
+        for fallback in ["pt", "en"] where !codes.contains(fallback) && codes.count < maxCount {
+            codes.append(fallback)
+        }
+        return Array(codes.prefix(max(1, maxCount)))
+    }
 }

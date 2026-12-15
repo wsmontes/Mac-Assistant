@@ -159,7 +159,8 @@ enum AppModel {
             }
         case "live-view":
             guard let app = value("app"), !app.isEmpty else { return }
-            LiveViewController.shared.request(app: app, title: value("title"), caption: value("caption") ?? "")
+            LiveViewController.shared.request(app: app, title: value("title"), caption: value("caption") ?? "",
+                                              taskID: value("task"), objective: value("objective"))
         case "live-view-caption":
             LiveViewController.shared.setCaption(value("text") ?? "")
         case "live-view-hide":
@@ -198,6 +199,7 @@ enum AppModel {
     static let agent: AgentSession = {
         _ = migrated
         let session = AgentSession(policy: AgentSettings.policy(), configProvider: AgentSettings.launchConfig)
+        session.onPerceptionSignal = { signal in PerceptionService.shared.handle(signal) }
         session.onNeedsAttention = { entry in
             // Tell the user where they are. Do not pull a window in front of whatever they are typing.
             navigation.selection = .assistant

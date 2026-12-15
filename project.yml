@@ -24,6 +24,8 @@ targets:
     sources:
       - path: Sources/MacAssistant
       - path: Resources/AppIcon.icns
+      - path: Resources/omp-overrides.yml
+        buildPhase: resources
     dependencies:
       - package: Core
         product: AssistantCore

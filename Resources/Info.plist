@@ -16,6 +16,10 @@
   <key>NSHumanReadableCopyright</key><string>Copyright © Wagner Montes. MIT License.</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsLocalNetworking</key><true/>
+  </dict>
   <key>NSScreenCaptureUsageDescription</key><string>Mac Assistant can show a small live view of another app's window while the assistant operates it, so you can watch it work.</string>
   <key>NSDocumentsFolderUsageDescription</key><string>Mac Assistant can read and organize files in your Documents folder when you ask it to.</string>
   <key>NSDesktopFolderUsageDescription</key><string>Mac Assistant can read and organize files on your Desktop when you ask it to.</string>

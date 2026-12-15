@@ -45,11 +45,16 @@ enum AgentSettings {
             helperEnvironment["ASSISTANT_BUNDLED_MODELS"] = models.path
         }
         let model = defaults.string(forKey: DefaultsKey.agentModel)
+        let perceptionConfig = ConfigStore()
+        let browser = perceptionConfig.string("perception.defaultBrowserApp").trimmingCharacters(in: .whitespacesAndNewlines)
         return AgentLaunchConfig(
             ompURL: ompURL, helperURL: helperURL, workingDirectory: directory,
             environment: environment, helperEnvironment: helperEnvironment,
             preferredModel: (model?.isEmpty ?? true) ? nil : model,
-            memoryDigest: MemoryStore().digest()
+            memoryDigest: MemoryStore().digest(),
+            perception: AgentPerceptionConfig(enabled: perceptionConfig.bool("perception.enabled"),
+                                               defaultBrowserApp: browser.isEmpty ? "Google Chrome" : browser),
+            settingsOverlay: Bundle.main.url(forResource: "omp-overrides", withExtension: "yml")
         )
     }
 }

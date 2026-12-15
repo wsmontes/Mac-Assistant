@@ -26,14 +26,17 @@ final class LiveViewController {
     private var streamer: WindowStreamer?
     private var retry: Task<Void, Never>?
     private var hideTask: Task<Void, Never>?
+    private var perceptionTaskID: String?
 
     static var settingsURL: URL { URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")! }
 
     /// Respects how closely the user chose to follow: quiet ignores it, glance offers it in a notification, watch shows it.
-    func request(app: String, title: String?, caption: String) {
+    func request(app: String, title: String?, caption: String, taskID: String? = nil, objective: String? = nil) {
         model.app = app
         model.windowTitle = title
         if !caption.isEmpty { model.caption = caption }
+        perceptionTaskID = PerceptionService.shared.activateManual(taskID: taskID, app: app, windowTitle: title,
+                                                                  caption: caption, objective: objective)
         switch AppModel.companion.config.string("follow.mode") {
         case "watch": showNow()
         case "glance": Notifier.liveViewAvailable(app: app, caption: model.caption)
@@ -73,6 +76,8 @@ final class LiveViewController {
 
     private func teardown() {
         retry?.cancel()
+        if let perceptionTaskID { PerceptionService.shared.stop(taskID: perceptionTaskID) }
+        perceptionTaskID = nil
         let streamer = streamer
         self.streamer = nil
         Task { await streamer?.stop() }

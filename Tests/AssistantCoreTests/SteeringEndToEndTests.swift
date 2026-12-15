@@ -11,6 +11,33 @@ final class SteeringEndToEndTests: XCTestCase {
         }
     }
 
+    /// OMP asks before running code with a form. Unanswered, every `computer` and `browser` call came back "denied by user".
+    func testCodeRunsInFreeModeAndWaitsInAskMode() async throws {
+        guard ProcessInfo.processInfo.environment["WM_E2E_STEER"] != nil else { throw XCTSkip("Set WM_E2E_STEER=1 to run.") }
+        let work = FileManager.default.temporaryDirectory.appendingPathComponent("eval-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: work) }
+        let prompt = "Use the eval tool once, language js, with exactly this code: console.log('OK-' + 6 * 7). Do not retry. Reply with its output or the exact error."
+
+        let free = try makeSession(in: work)
+        let answer = await free.askAndWait(prompt)
+        XCTAssertTrue(answer.contains("OK-42"), answer)
+        XCTAssertFalse(free.entries.contains { $0.kind == .permission })
+
+        let careful = try makeSession(in: work)
+        careful.policy = ApprovalPolicy(mode: .askEach)
+        var asked = 0
+        careful.onNeedsAttention = { entry in asked += 1; careful.respond(toPermission: entry.id, allow: false) }
+        _ = await careful.askAndWait(prompt)
+        XCTAssertGreaterThan(asked, 0, "the user must be asked")
+        XCTAssertTrue(careful.entries.contains { $0.detail?.contains("denied by user") == true }, "a real no is still a no")
+
+        let question = await free.askAndWait("Use the ask tool once to ask me: tea or coffee? Then follow what it tells you.")
+        XCTAssertTrue(question.contains("?"), "the question must reach the user as text: \(question)")
+        XCTAssertEqual(free.trail.turns.last?.outcome, .finished)
+        free.newChat(); careful.newChat()
+    }
+
     func testTwoTasksRunAtOnceAndOneCanBeRedirected() async throws {
         guard ProcessInfo.processInfo.environment["WM_E2E_STEER"] != nil else { throw XCTSkip("Set WM_E2E_STEER=1 to run.") }
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("steer-\(UUID().uuidString)")

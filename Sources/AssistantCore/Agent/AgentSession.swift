@@ -61,8 +61,13 @@ public struct AgentLaunchConfig: Sendable {
     /// What the assistant remembers about the user, added to its instructions.
     public var memoryDigest: String
     public var conductor: ConductorSetup?
+    /// Whether browser/window perception activates for this session, and the default browser app when a tool omits one.
+    public var perception: AgentPerceptionConfig = AgentPerceptionConfig()
+    /// OMP settings for this app only, layered over the user's own configuration.
+    public var settingsOverlay: URL?
 
-    public init(ompURL: URL?, helperURL: URL?, workingDirectory: URL, environment: [String: String] = [:], helperEnvironment: [String: String] = [:], preferredModel: String? = nil, memoryDigest: String = "", conductor: ConductorSetup? = nil) {
+    public init(ompURL: URL?, helperURL: URL?, workingDirectory: URL, environment: [String: String] = [:], helperEnvironment: [String: String] = [:], preferredModel: String? = nil, memoryDigest: String = "", conductor: ConductorSetup? = nil, perception: AgentPerceptionConfig = AgentPerceptionConfig(), settingsOverlay: URL? = nil) {
+        self.settingsOverlay = settingsOverlay
         self.conductor = conductor
         self.memoryDigest = memoryDigest
         self.ompURL = ompURL
@@ -71,6 +76,7 @@ public struct AgentLaunchConfig: Sendable {
         self.environment = environment
         self.helperEnvironment = helperEnvironment
         self.preferredModel = preferredModel
+        self.perception = perception
     }
 
     public static func locateOMP() -> URL? {
@@ -106,24 +112,42 @@ public final class AgentSession {
     public var onTurnFinished: ((String) -> Void)?
     /// Called with each piece of the assistant's reply as it arrives, so it can be spoken before the reply ends.
     public var onAssistantText: ((String) -> Void)?
+    /// Reports task-scoped browser/window events to the app's perception service. Never blocks the agent.
+    public var onPerceptionSignal: ((PerceptionToolSignal) -> Void)?
+    /// Which perception scope this session owns; set by TaskCenter to `task-<n>` before the session connects.
+    public var perceptionScopeID: String = "chat"
+
+    private struct TrackedPerceptionTool {
+        var name: String?
+        var title: String?
+        var kind: String?
+        var rawInput: JSONValue?
+        var activation: PerceptionActivation?
+        var objective: String
+        var lastStatusEmitted: String?
+    }
+    private var perceptionTools: [String: TrackedPerceptionTool] = [:]
+    private var perceptionConfig = AgentPerceptionConfig()
 
     private let configProvider: () -> AgentLaunchConfig
     private var connection: ACPConnection?
     private var sessionID: String?
     private var needsRestart = false
     private var eventTask: Task<Void, Never>?
-    private var resolvers: [UUID: @Sendable (JSONValue) -> Void] = [:]
+    private var resolvers: [UUID: (PermissionOption?) -> Void] = [:]
     private var toolEntries: [String: AgentEntry] = [:]
 
     private enum Event: Sendable {
         case update(JSONValue)
         case permission(JSONValue, @Sendable (JSONValue) -> Void)
+        case question(JSONValue, @Sendable (JSONValue) -> Void)
         case exited(String)
     }
 
-    public init(policy: ApprovalPolicy, configProvider: @escaping () -> AgentLaunchConfig) {
+    public init(policy: ApprovalPolicy, configProvider: @escaping () -> AgentLaunchConfig, perceptionScopeID: String = "chat") {
         self.policy = policy
         self.configProvider = configProvider
+        self.perceptionScopeID = perceptionScopeID
     }
 
     // MARK: Conversation
@@ -154,6 +178,8 @@ public final class AgentSession {
         entries.append(AgentEntry(.user, text: Self.displayText(trimmed)))
         if isBusy { trail.endTurn(.cancelled) }
         trail.beginTurn(goal: Self.displayText(trimmed))
+        onPerceptionSignal?(PerceptionToolSignal(kind: .refresh, taskID: perceptionScopeID,
+                                                 objective: Self.displayText(trimmed)))
         isBusy = true
         promptsInFlight += 1
         Task {
@@ -177,6 +203,9 @@ public final class AgentSession {
             if promptsInFlight > 0 { return }
             trail.endTurn(outcome, failure: failure)
             isBusy = false
+            onPerceptionSignal?(PerceptionToolSignal(kind: .ended, taskID: perceptionScopeID,
+                                                     objective: Self.perceptionObjective(from: trail)))
+            perceptionTools.removeAll()
             let answer = entries.dropFirst(before).last { $0.kind == .assistant }?.text ?? ""
             let closing = answer.trimmingCharacters(in: .whitespacesAndNewlines)
             onActivity?(ActivityEvent(kind: .finished, text: closing.isEmpty ? "Finished" : String(closing.prefix(240)), source: isUnattended ? "routine" : "chat"))
@@ -218,12 +247,16 @@ public final class AgentSession {
     public var activity: String { trail.current?.headline ?? "" }
 
     public func cancel() {
+        onPerceptionSignal?(PerceptionToolSignal(kind: .cancelled, taskID: perceptionScopeID,
+                                                 objective: Self.perceptionObjective(from: trail)))
         guard let connection, let sessionID else { return }
         for entry in entries where entry.kind == .permission && entry.resolution == .pending { settle(entry, with: nil) }
         Task { await connection.notify("session/cancel", ["sessionId": .string(sessionID)]) }
     }
 
     public func newChat() {
+        onPerceptionSignal?(PerceptionToolSignal(kind: .ended, taskID: perceptionScopeID,
+                                                 objective: Self.perceptionObjective(from: trail)))
         let old = connection
         connection = nil
         sessionID = nil
@@ -231,6 +264,7 @@ public final class AgentSession {
         entries.removeAll()
         trail = TrailBuilder()
         toolEntries.removeAll()
+        perceptionTools.removeAll()
         resolvers.removeAll()
         isBusy = false
         promptsInFlight = 0
@@ -304,13 +338,19 @@ public final class AgentSession {
         environment.merge(config.environment) { _, new in new }
 
         let helperAvailable = config.helperURL.map { FileManager.default.isExecutableFile(atPath: $0.path) } ?? false
-        var arguments = ["acp", "--approval-mode", "write", "--no-session",
-                         "--append-system-prompt", AgentPrompts.system(for: policy, helperAvailable: helperAvailable, memory: config.memoryDigest)]
+        perceptionConfig = config.perception
+        // No OMP plugins: one of them drives the Mac through a separate app, with its own macOS permissions and a second set of
+        // tools for the same job. OMP's own `computer` and `browser` helpers run inside our process tree, so macOS sees one app.
+        var arguments = ["acp", "--approval-mode", "write", "--no-session", "--no-extensions",
+                         "--append-system-prompt", AgentPrompts.system(for: policy, helperAvailable: helperAvailable,
+                                                                        memory: config.memoryDigest,
+                                                                        perceptionEnabled: config.perception.enabled)]
         if let conductor = config.conductor {
             arguments = ["acp", "--approval-mode", "write", "--no-session", "--no-tools", "--thinking", "off", "--no-skills", "--no-rules",
                          "--no-context-files", "--no-extensions", "--no-title", "--no-lsp", "--system-prompt", conductor.systemPrompt]
         }
         if let model = config.preferredModel ?? currentModel { arguments += ["--model", model] }
+        if let overlay = config.settingsOverlay, FileManager.default.fileExists(atPath: overlay.path) { arguments += ["--config", overlay.path] }
 
         let connection = ACPConnection(
             executable: omp, arguments: arguments, environment: environment, workingDirectory: config.workingDirectory,
@@ -322,6 +362,11 @@ public final class AgentSession {
                 case "session/request_permission":
                     let response: JSONValue = await withCheckedContinuation { c in
                         continuation.yield(.permission(params) { c.resume(returning: $0) })
+                    }
+                    return .success(response)
+                case "elicitation/create":
+                    let response: JSONValue = await withCheckedContinuation { c in
+                        continuation.yield(.question(params) { c.resume(returning: $0) })
                     }
                     return .success(response)
                 default:
@@ -340,15 +385,20 @@ public final class AgentSession {
             try await connection.start()
             _ = try await connection.request("initialize", [
                 "protocolVersion": 1,
-                "clientCapabilities": ["fs": ["readTextFile": false, "writeTextFile": false], "terminal": false],
+                "clientCapabilities": ["fs": ["readTextFile": false, "writeTextFile": false], "terminal": false,
+                                       "elicitation": ["form": [:]]],
             ])
             var servers: [JSONValue] = []
             if let conductor = config.conductor {
                 servers.append(conductor.mcpServer)
             } else if helperAvailable, let helper = config.helperURL {
+                var helperEnvironment = config.helperEnvironment
+                if helperEnvironment["ASSISTANT_PERCEPTION_SCOPE"] == nil {
+                    helperEnvironment["ASSISTANT_PERCEPTION_SCOPE"] = perceptionScopeID
+                }
                 servers.append([
                     "name": "mac-assistant", "command": .string(helper.path), "args": [],
-                    "env": .array(config.helperEnvironment.sorted { $0.key < $1.key }.map { ["name": .string($0.key), "value": .string($0.value)] }),
+                    "env": .array(helperEnvironment.sorted { $0.key < $1.key }.map { ["name": .string($0.key), "value": .string($0.value)] }),
                 ])
             }
             let created = try await connection.request("session/new", [
@@ -380,6 +430,11 @@ public final class AgentSession {
         switch event {
         case .update(let update): handleUpdate(update)
         case .permission(let params, let resolve): handlePermission(params, resolve)
+        case .question(let params, let resolve):
+            switch AgentQuestion(params) {
+            case .approval(let call, let options): decide(call, options: options) { resolve(AgentQuestion.reply($0)) }
+            case .other(let reply): resolve(reply)
+            }
         case .exited(let reason):
             connection = nil
             if isBusy || connectionState == .ready {
@@ -406,9 +461,17 @@ public final class AgentSession {
             entry.toolKind = update["kind"]?.string
             entry.status = update["status"]?.string
             entries.append(entry)
-            if let id = entry.toolCallId { toolEntries[id] = entry }
+            if let id = entry.toolCallId {
+                toolEntries[id] = entry
+                trackPerceptionTool(id: id, name: update["name"]?.string, title: update["title"]?.string,
+                                    kind: update["kind"]?.string, rawInput: update["rawInput"],
+                                    status: update["status"]?.string)
+            }
         case "tool_call_update":
             guard let id = update["toolCallId"]?.string, let entry = toolEntries[id] else { return }
+            trackPerceptionTool(id: id, name: update["name"]?.string, title: update["title"]?.string,
+                                kind: update["kind"]?.string, rawInput: update["rawInput"],
+                                status: update["status"]?.string)
             let previous = entry.status
             if let status = update["status"]?.string { entry.status = status }
             if entry.status == "failed", let text = update["rawOutput"]?["content"]?[0]?["text"]?.string {
@@ -427,6 +490,62 @@ public final class AgentSession {
         }
     }
 
+    private static func perceptionObjective(from trail: TrailBuilder) -> String {
+        let goal = trail.current?.goal.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return goal.isEmpty ? "Observe and operate the current window" : goal
+    }
+
+    /// Tracks browser/window tool calls and reports scoped start/refresh/completion events.
+    /// It never blocks the agent and never sends an unsolicited prompt/steer to the model.
+    private func trackPerceptionTool(id: String, name: String?, title: String?, kind: String?,
+                                     rawInput: JSONValue?, status: String?) {
+        guard perceptionConfig.enabled else { return }
+        var tracked = perceptionTools[id] ?? TrackedPerceptionTool(objective: Self.perceptionObjective(from: trail))
+        if let name, !name.isEmpty { tracked.name = name }
+        if let title, !title.isEmpty { tracked.title = title }
+        if let kind, !kind.isEmpty { tracked.kind = kind }
+        if let rawInput { tracked.rawInput = rawInput }
+
+        let hadActivation = tracked.activation != nil
+        if tracked.activation == nil,
+           let activation = PerceptionActivationPolicy.detect(name: tracked.name, title: tracked.title, kind: tracked.kind,
+                                                              rawInput: tracked.rawInput,
+                                                              defaultBrowserApp: perceptionConfig.defaultBrowserApp) {
+            tracked.activation = activation
+            tracked.objective = Self.perceptionObjective(from: trail)
+            perceptionTools[id] = tracked
+            onPerceptionSignal?(PerceptionToolSignal(kind: .started, taskID: perceptionScopeID,
+                                                     objective: tracked.objective, context: activation.context,
+                                                     target: activation.target, toolName: tracked.name, title: tracked.title))
+        } else if hadActivation, let activation = tracked.activation,
+                  status == nil || status == "pending" || status == "in_progress" {
+            tracked.objective = Self.perceptionObjective(from: trail)
+            perceptionTools[id] = tracked
+            onPerceptionSignal?(PerceptionToolSignal(kind: .refresh, taskID: perceptionScopeID,
+                                                     objective: tracked.objective, context: tracked.title ?? activation.context,
+                                                     target: activation.target, toolName: tracked.name, title: tracked.title))
+        } else {
+            perceptionTools[id] = tracked
+        }
+
+        guard let status, status == "completed" || status == "failed" else { return }
+        if let activation = tracked.activation, tracked.lastStatusEmitted != status {
+            tracked.lastStatusEmitted = status
+            perceptionTools[id] = tracked
+            onPerceptionSignal?(PerceptionToolSignal(kind: .completed, taskID: perceptionScopeID,
+                                                     objective: tracked.objective, context: tracked.title ?? activation.context,
+                                                     target: activation.target, toolName: tracked.name, title: tracked.title))
+        } else if tracked.activation == nil,
+                  PerceptionActivationPolicy.isLiveViewTool(name: tracked.name, title: tracked.title),
+                  tracked.lastStatusEmitted != status {
+            tracked.lastStatusEmitted = status
+            perceptionTools[id] = tracked
+            onPerceptionSignal?(PerceptionToolSignal(kind: .refresh, taskID: perceptionScopeID,
+                                                     objective: tracked.objective, context: tracked.title,
+                                                     toolName: tracked.name, title: tracked.title))
+        }
+    }
+
     private func handlePermission(_ params: JSONValue, _ resolve: @escaping @Sendable (JSONValue) -> Void) {
         let tool = params["toolCall"] ?? .null
         let options = (params["options"]?.array ?? []).compactMap { o -> PermissionOption? in
@@ -440,10 +559,14 @@ public final class AgentSession {
             rawInput: tool["rawInput"],
             locations: (tool["locations"]?.array ?? []).compactMap { $0["path"]?.string }
         )
-        func pick(_ kinds: [String]) -> PermissionOption? { kinds.compactMap { k in options.first { $0.kind == k } }.first }
-        func reply(_ option: PermissionOption?) {
+        decide(call, options: options) { option in
             resolve(option.map { ["outcome": ["outcome": "selected", "optionId": .string($0.id)]] } ?? ["outcome": ["outcome": "cancelled"]])
         }
+    }
+
+    /// Applies the user's rules to an approval, however the agent asked for it. `reply` gets nil when the approval is cancelled.
+    private func decide(_ call: ToolCallInfo, options: [PermissionOption], reply: @escaping (PermissionOption?) -> Void) {
+        func pick(_ kinds: [String]) -> PermissionOption? { kinds.compactMap { k in options.first { $0.kind == k } }.first }
 
         if isUnattended {
             if ApprovalPolicy.allowedUnattended(call) {
@@ -471,14 +594,14 @@ public final class AgentSession {
             entry.resolution = .pending
             if let reason { entry.status = reason }
             entries.append(entry)
-            resolvers[entry.id] = resolve
+            resolvers[entry.id] = reply
             onNeedsAttention?(entry)
         }
     }
 
     private func settle(_ entry: AgentEntry, with option: PermissionOption?) {
         guard let resolve = resolvers.removeValue(forKey: entry.id) else { return }
-        resolve(option.map { ["outcome": ["outcome": "selected", "optionId": .string($0.id)]] } ?? ["outcome": ["outcome": "cancelled"]])
+        resolve(option)
     }
 
     private func addNotice(_ text: String) {

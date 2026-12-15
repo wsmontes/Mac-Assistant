@@ -135,23 +135,30 @@ final class ExtensionBridge: NSObject, WKScriptMessageHandlerWithReply {
     // MARK: Network
 
     private func fetch(_ args: JSONValue) async throws -> JSONValue {
-        guard let url = URL(string: try string(args, "url")), url.scheme == "https", let host = url.host?.lowercased() else {
-            throw Failure(message: "Only https addresses can be fetched.")
+        guard let url = URL(string: try string(args, "url")) else { throw Failure(message: "Only https addresses can be fetched.") }
+        var headers: [String: String] = [:]
+        for (key, value) in args["headers"]?.object ?? [:] { if let string = value.string { headers[key] = string } }
+        let body = args["body"]?.string.map { Data($0.utf8) }
+        do {
+            let response = try await ExtensionHTTPClient.fetch(
+                url: url,
+                method: args["method"]?.string?.uppercased() ?? "GET",
+                headers: headers,
+                body: body,
+                allowedHosts: manifest.allPermissions.network,
+                maxBytes: Self.maxBytes,
+                timeout: 30
+            )
+            let responseHeaders: [String: JSONValue] = response.headers.mapValues { .string($0) }
+            return ["status": .number(Double(response.status)), "headers": .object(responseHeaders),
+                    "body": .string(String(decoding: response.body, as: UTF8.self))]
+        } catch let error as ExtensionNetworkError {
+            throw Failure(message: error.localizedDescription)
+        } catch is CancellationError {
+            throw Failure(message: "Request cancelled.")
+        } catch {
+            throw Failure(message: error.localizedDescription)
         }
-        guard manifest.allPermissions.network.map({ $0.lowercased() }).contains(host) else {
-            throw Failure(message: "Not allowed: \(host) is not listed in permissions.network.")
-        }
-        var request = URLRequest(url: url)
-        request.httpMethod = args["method"]?.string?.uppercased() ?? "GET"
-        request.timeoutInterval = 30
-        for (key, value) in args["headers"]?.object ?? [:] { if let v = value.string { request.setValue(v, forHTTPHeaderField: key) } }
-        request.httpBody = args["body"]?.string.map { Data($0.utf8) }
-        let session = URLSession(configuration: .ephemeral)
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw Failure(message: "No response.") }
-        var headers: [String: JSONValue] = [:]
-        for (key, value) in http.allHeaderFields { headers["\(key)".lowercased()] = .string("\(value)") }
-        return ["status": .number(Double(http.statusCode)), "headers": .object(headers), "body": .string(String(decoding: data.prefix(Self.maxBytes), as: UTF8.self))]
     }
 }
 

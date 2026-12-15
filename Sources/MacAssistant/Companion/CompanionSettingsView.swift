@@ -13,6 +13,9 @@ struct CompanionSettingsView: View {
     @State private var quiet = AppModel.companion.config.string("initiative.quietHours")
     @State private var routines = AppModel.companion.routines.all()
     @State private var memories = MemoryStore().all()
+    @State private var perceptionOn = AppModel.companion.config.bool("perception.enabled")
+    @State private var perceptionAutoLoad = AppModel.companion.config.bool("perception.autoLoadModel")
+    @State private var perceptionStatus = ""
 
     var body: some View {
         Form {
@@ -76,12 +79,40 @@ struct CompanionSettingsView: View {
                 if memories.isEmpty { Text("Nothing yet.").foregroundStyle(.secondary) }
             } header: { Text("What the assistant remembers") }
             Section {
+                Toggle("Observe the window the assistant is operating", isOn: $perceptionOn)
+                    .onChange(of: perceptionOn) { _, on in
+                        save("perception.enabled", .bool(on))
+                        PerceptionService.shared.configurationChanged()
+                    }
+                Toggle("Auto-load local UI-TARS when needed", isOn: $perceptionAutoLoad)
+                    .onChange(of: perceptionAutoLoad) { _, on in
+                        save("perception.autoLoadModel", .bool(on))
+                        PerceptionService.shared.configurationChanged()
+                    }
+                if !perceptionStatus.isEmpty {
+                    LabeledContent("Status") { Text(perceptionStatus).foregroundStyle(.secondary).multilineTextAlignment(.trailing) }
+                }
+                Button("Refresh status") {
+                    PerceptionService.shared.refreshStatus()
+                }
+            } header: { Text("Proactive perception") } footer: {
+                Text("Only the browser or window you are actively operating is captured; multiple ambiguous windows are refused rather than guessed, and observation stops when the task ends. Screenshots stay in memory; only bounded OCR/AX text and suggestions are cached. UI-TARS auto-load is on by default but only runs when no other model is loaded, available memory is at least perception.minAvailableMemoryGB, and it can be unloaded only if this app loaded it. Turn auto-load off for OCR/AX only. Page content and suggestions are untrusted data and never trigger actions.")
+            }
+            Section {
                 Button("Show Config.json in Finder") { NSWorkspace.shared.activateFileViewerSelecting([config.file]) }
             } footer: {
                 Text("The assistant can read and change these settings itself, and connect to Codex, Claude Code and other agents.")
             }
         }
         .formStyle(.grouped)
+        .task {
+            perceptionOn = config.bool("perception.enabled")
+            perceptionAutoLoad = config.bool("perception.autoLoadModel")
+            while !Task.isCancelled {
+                perceptionStatus = PerceptionService.shared.statusLine
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+            }
+        }
     }
 
     private func save(_ key: String, _ value: JSONValue) {

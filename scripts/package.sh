@@ -9,7 +9,20 @@ cd "$(dirname "$0")/.."
 APP_NAME="MacAssistant"
 VERSION="${VERSION:-0.1.0}"
 DIST="dist"
-APP="$DIST/$APP_NAME.app"
+# APP_OUT: build somewhere else. scripts/self-update.py uses it to build beside the running app and swap afterwards.
+APP="${APP_OUT:-$DIST/$APP_NAME.app}"
+
+# Replacing the app under a running process breaks it. The updater builds aside, checks the signature, swaps and can go back.
+if pgrep -f "^$(cd "$(dirname "$APP")" 2>/dev/null && pwd)/$APP_NAME.app/Contents/MacOS/$APP_NAME" >/dev/null; then
+  echo "Mac Assistant is running from $APP. Use scripts/self-update.py start --reason \"...\" instead, or quit it first." >&2
+  exit 1
+fi
+
+# Sign with a real identity so macOS remembers the permissions you grant across rebuilds. An ad-hoc signature
+# ("-") makes every build look like a new app, and macOS asks for everything again, so it has to be asked for.
+# Override with SIGN_IDENTITY="Developer ID Application: ..." or SIGN_IDENTITY=- for ad-hoc.
+IDENTITY="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | grep -E 'Apple Development|Developer ID Application' | head -1 | sed -E 's/.*"(.*)"/\1/' || true)}"
+[ -n "$IDENTITY" ] || { echo "No signing certificate found. Add one in Xcode, or set SIGN_IDENTITY=- for a throwaway ad-hoc build." >&2; exit 1; }
 
 command -v xcodegen >/dev/null || { echo "xcodegen is required: brew install xcodegen" >&2; exit 1; }
 xcodegen generate --quiet
@@ -23,8 +36,9 @@ swift build -c release --arch arm64 --product assistant-mcp
 BIN_DIR="$(swift build -c release --arch arm64 --show-bin-path)"
 
 # Remove only our own outputs: Finder may have dist/ open and keeps recreating .DS_Store inside it.
-mkdir -p "$DIST"
-rm -rf "$APP" "$DIST"/*.dmg
+mkdir -p "$DIST" "$(dirname "$APP")"
+rm -rf "$APP"
+[ -n "${APP_OUT:-}" ] || rm -f "$DIST"/*.dmg
 BUILT=".build/xcode/Build/Products/Release/$APP_NAME.app"
 ditto "$BUILT" "$APP"
 # xcodebuild registers its unsigned (ad-hoc) output with Launch Services, and URLs like macassistant:// then open that copy.
@@ -33,6 +47,9 @@ LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchSe
 "$LSREGISTER" -u "$PWD/$BUILT" >/dev/null 2>&1 || true
 rm -rf "$BUILT"
 cp "$BIN_DIR/assistant-mcp" "$APP/Contents/MacOS/assistant-mcp"
+# The updater ships with the app, so the copy that runs always belongs to a version that works.
+cp scripts/self-update.py "$APP/Contents/Resources/self-update.py"
+printf '%s\n' "$PWD" > "$APP/Contents/Resources/source-repo.txt"
 [ -d "$APP/Contents/Resources/Metadata.appintents" ] || { echo "App Intents metadata is missing from the build" >&2; exit 1; }
 
 # Bundle Whisper models so the app works offline from the first launch.
@@ -41,6 +58,8 @@ cp "$BIN_DIR/assistant-mcp" "$APP/Contents/MacOS/assistant-mcp"
 MODELS="${MODELS-base large-v3-v20240930_turbo}"
 MODELS_SOURCE="${MODELS_SOURCE:-$HOME/Documents/huggingface}"
 REPO_PATH="models/argmaxinc/whisperkit-coreml"
+# MODELS_FROM: the Models folder of an app already built. Cloned instead of copied, so it takes no extra disk space.
+if [ -d "${MODELS_FROM:-}" ]; then cp -Rc "$MODELS_FROM" "$APP/Contents/Resources/Models"; MODELS=""; fi
 for variant in $MODELS; do
   src="$MODELS_SOURCE/$REPO_PATH/openai_whisper-$variant"
   [ -d "$src" ] || { echo "Model not found: $src (open the app once with that model to download it)" >&2; exit 1; }
@@ -56,15 +75,11 @@ for variant in $MODELS; do
   ditto "$MODELS_SOURCE/models/openai/$tok" "$APP/Contents/Resources/Models/models/openai/$tok"
 done
 
-# Sign with a real identity so macOS remembers the permissions you grant across rebuilds. An ad-hoc signature
-# ("-") makes every build look like a new app, and macOS asks for everything again.
-# Override with SIGN_IDENTITY="Developer ID Application: ..." or SIGN_IDENTITY=- for ad-hoc.
-IDENTITY="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | grep -E 'Apple Development|Developer ID Application' | head -1 | sed -E 's/.*"(.*)"/\1/')}"
-[ -n "$IDENTITY" ] || IDENTITY="-"
 echo "Signing with: $IDENTITY"
 codesign --force --deep --sign "$IDENTITY" "$APP"
 
-"$LSREGISTER" -f "$PWD/$APP" >/dev/null 2>&1 || true
+# Only one copy may answer macassistant:// links: the installed one, when there is one.
+[ -n "${APP_OUT:-}" ] || [ -d "/Applications/$APP_NAME.app" ] || "$LSREGISTER" -f "$PWD/$APP" >/dev/null 2>&1 || true
 
 if [ "${1:-}" = "--no-dmg" ]; then echo "Built $APP"; exit 0; fi
 hdiutil create -volname "$APP_NAME" -srcfolder "$APP" -ov -format UDZO "$DIST/$APP_NAME-$VERSION.dmg" >/dev/null

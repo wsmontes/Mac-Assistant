@@ -62,6 +62,57 @@ final class ApprovalPolicyTests: XCTestCase {
         }
     }
 
+    func testReplacingItselfAsksInGuidedMode() {
+        let update = call("execute", ["command": "mcp__mac_assistant_self_update start --reason 'new tool'"])
+        guard case .ask = guided(neverDelete: false).decide(update) else { return XCTFail("self_update must ask") }
+        XCTAssertEqual(ApprovalPolicy(mode: .free).decide(update), .allow)
+        XCTAssertFalse(ApprovalPolicy.allowedUnattended(update))
+    }
+
+    // The exact question OMP 19.6 sends before running code.
+    private let evalQuestion: JSONValue = [
+        "mode": "form", "message": "Allow tool: eval\nLanguage: javascript\nCode:\n// see /tmp\nawait computer.windows()",
+        "requestedSchema": ["type": "object", "required": ["value"], "properties": ["value": [
+            "type": "string", "enum": ["Approve", "Approve eval for this session", "Deny"]]]],
+    ]
+
+    func testCodeApprovalsFollowTheMode() throws {
+        guard case .approval(let call, let options) = AgentQuestion(evalQuestion) else { return XCTFail("must be an approval") }
+        XCTAssertTrue(call.title.hasPrefix("eval: "))
+        XCTAssertEqual(options.map(\.kind), ["allow_once", "allow_always", "reject_once"])
+        XCTAssertEqual(AgentQuestion.reply(options[0]), ["action": "accept", "content": ["value": "Approve"]])
+        XCTAssertEqual(AgentQuestion.reply(nil), ["action": "decline"])
+
+        XCTAssertEqual(ApprovalPolicy(mode: .free).decide(call), .allow)
+        XCTAssertEqual(ApprovalPolicy(mode: .askEach).decide(call), .ask(reason: nil))
+        guard case .ask = guided(neverDelete: true).decide(call) else { return XCTFail("rules cannot check code, so ask") }
+        XCTAssertFalse(ApprovalPolicy.allowedUnattended(call))
+    }
+
+    func testBrowserCodeStartsPerceptionAndOtherCodeDoesNot() {
+        func detect(_ code: String) -> PerceptionActivation? {
+            PerceptionActivationPolicy.detect(name: "eval", title: "[js] Step", kind: "execute", rawInput: ["code": .string(code)], defaultBrowserApp: "Google Chrome")
+        }
+        XCTAssertEqual(detect("const t = await browser.open({ name: 'a', url: 'https://x.test' })")?.target.app, "Google Chrome")
+        XCTAssertNil(detect("await computer.windows()"))
+    }
+
+    func testOnlyRealApprovalsAreTreatedAsApprovals() {
+        // A folder-wide or permanent grant is never offered, and the plain yes is the one used.
+        guard case .approval(_, let options) = AgentQuestion(["message": "Allow tool: write\nPath: a", "requestedSchema": ["properties": ["value": [
+            "enum": ["Approve Directory: src", "Always Approve Directory: src", "Approve Once", "Deny"]]]]]) else { return XCTFail() }
+        XCTAssertEqual(options.map(\.id), ["Approve Once", "Deny"])
+        // Same shape, but not an approval.
+        guard case .other(let reply) = AgentQuestion(["message": "Pick one", "requestedSchema": ["properties": ["value": ["enum": ["Approve", "Deny"]]]]]) else { return XCTFail() }
+        XCTAssertEqual(reply, AgentQuestion.declined)
+    }
+
+    func testFormsSendTheAssistantBackToPlainText() {
+        guard case .other(let reply) = AgentQuestion(["message": "Fill in the form", "requestedSchema": ["properties": [
+            "drink": ["type": "string", "oneOf": [["const": "tea"]]], "drink__other": ["type": "string"]]]]) else { return XCTFail() }
+        XCTAssertEqual(reply, ["action": "accept", "content": ["drink__other": .string(AgentQuestion.askInText)]])
+    }
+
     func testNeverOverwriteAsksWhenFileExists() throws {
         let existing = FileManager.default.temporaryDirectory.appendingPathComponent("exists-\(UUID().uuidString).txt")
         try "x".write(to: existing, atomically: true, encoding: .utf8)
