@@ -39,8 +39,26 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "-"
+  # The tool server inside the app. Built by Xcode too: the Swift package build looks for resource bundles in this Mac's .build
+  # folder and crashes on any other Mac, while Xcode's looks in the app's Resources, where the app target puts them.
+  AssistantMCP:
+    type: tool
+    platform: macOS
+    sources:
+      - path: Sources/AssistantMCP
+    dependencies:
+      - package: Core
+        product: AssistantCore
+    settings:
+      base:
+        PRODUCT_NAME: assistant-mcp
+        PRODUCT_MODULE_NAME: AssistantMCP
+        LD_RUNPATH_SEARCH_PATHS: "@executable_path/../Frameworks"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
 schemes:
   MacAssistantApp:
     build:
       targets:
         MacAssistantApp: all
+        AssistantMCP: all

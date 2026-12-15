@@ -145,17 +145,11 @@ enum AppModel {
         case "diagnose":
             // Writes what the system currently allows to Diagnostics.json, for support and tests.
             Task {
-                let status = await Notifier.authorization()
-                let report: JSONValue = [
-                    "notifications": .string(Notifier.authorizationName(status)),
-                    "screenRecording": .bool(CGPreflightScreenCaptureAccess()),
-                    "bundle": .string(Bundle.main.bundleIdentifier ?? ""),
-                    "omp": .string(AgentSettings.ompURL?.path ?? ""),
-                    "followMode": .string(companion.config.string("follow.mode")),
-                    "narrate": .bool(companion.config.bool("notifications.narrate")),
-                ]
+                var report = await SetupAssistant.shared.report().object ?? [:]
+                report["followMode"] = .string(companion.config.string("follow.mode"))
+                report["narrate"] = .bool(companion.config.bool("notifications.narrate"))
                 let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("MacAssistant/Diagnostics.json")
-                try? report.serialized(pretty: true).write(to: file, atomically: true, encoding: .utf8)
+                try? JSONValue.object(report).serialized(pretty: true).write(to: file, atomically: true, encoding: .utf8)
             }
         case "live-view":
             guard let app = value("app"), !app.isEmpty else { return }

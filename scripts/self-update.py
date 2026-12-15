@@ -134,7 +134,8 @@ def source_repo(app):
     for path in candidates:
         if (path / "scripts/package.sh").is_file() and (path / ".git").exists():
             return path
-    raise Failure("The source code of Mac Assistant was not found, so it cannot be rebuilt.")
+    raise Failure("The source code of Mac Assistant was not found, so it cannot be rebuilt. If this copy came from a download, update it with: "
+                  "curl -fsSL https://raw.githubusercontent.com/wsmontes/Mac-Assistant/main/install.sh | bash")
 
 
 def app_pids(app):

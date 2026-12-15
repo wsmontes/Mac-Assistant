@@ -44,11 +44,16 @@ public struct ExtensionStore: Sendable {
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         try ExtensionDocs.guide.write(to: docsFile, atomically: true, encoding: .utf8)
         try ExtensionSchema.json.write(to: schemaFile, atomically: true, encoding: .utf8)
-        if !fm.fileExists(atPath: root.appendingPathComponent(".git").path) {
-            _ = try git(["init", "-q", "-b", "main"])
-            try ".DS_Store\n".write(to: root.appendingPathComponent(".gitignore"), atomically: true, encoding: .utf8)
-            try commit("Start extension history")
-        }
+        // On a new Mac git is a stub that opens Apple's installer. The history then starts with the first change instead.
+        if !hasHistory, DeveloperTools.isInstalled { try startHistory() }
+    }
+
+    private var hasHistory: Bool { FileManager.default.fileExists(atPath: root.appendingPathComponent(".git").path) }
+
+    private func startHistory() throws {
+        _ = try git(["init", "-q", "-b", "main"])
+        try ".DS_Store\n".write(to: root.appendingPathComponent(".gitignore"), atomically: true, encoding: .utf8)
+        try commit("Start extension history")
     }
 
     // MARK: Listing and validating
@@ -181,6 +186,12 @@ public struct ExtensionStore: Sendable {
     // MARK: History
 
     public func commit(_ message: String) throws {
+        if !hasHistory {
+            guard DeveloperTools.isInstalled else {
+                throw ExtensionError.failed("Extensions keep their history with git, which comes with Apple's free developer tools. Run `xcode-select --install` and ask the user to click Install in Apple's window, then try again.")
+            }
+            try startHistory()
+        }
         _ = try git(["add", "-A"])
         let status = try git(["status", "--porcelain"])
         if status.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return }

@@ -81,7 +81,9 @@ public struct AgentLaunchConfig: Sendable {
 
     public static func locateOMP() -> URL? {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
-        return ["\(home)/.local/bin/omp", "/opt/homebrew/bin/omp", "/usr/local/bin/omp", "\(home)/.bun/bin/omp"]
+        // The copy inside the app comes first: it is the version this build was tested with, and a new Mac has no other.
+        let bundled = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/omp").path
+        return [bundled, "\(home)/.local/bin/omp", "/opt/homebrew/bin/omp", "/usr/local/bin/omp", "\(home)/.bun/bin/omp"]
             .first { FileManager.default.isExecutableFile(atPath: $0) }
             .map { URL(fileURLWithPath: $0) }
     }
@@ -333,7 +335,7 @@ public final class AgentSession {
 
         var environment = ProcessInfo.processInfo.environment
         let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let extraPath = ["\(home)/.local/bin", "/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+        let extraPath = [omp.deletingLastPathComponent().path, "\(home)/.local/bin", "/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
         environment["PATH"] = (extraPath + (environment["PATH"]?.split(separator: ":").map(String.init) ?? [])).joined(separator: ":")
         environment.merge(config.environment) { _, new in new }
 

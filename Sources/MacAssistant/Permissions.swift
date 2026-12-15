@@ -15,10 +15,13 @@ final class Permissions {
     private(set) var speech: State = .notAsked
     private(set) var screen: State = .notAsked
     private(set) var folders: State = .notAsked
+    /// Clicking and typing in other apps.
+    private(set) var accessibility: State = .notAsked
 
     private let defaults = UserDefaults.standard
     private static let askedScreen = "askedScreenRecording"
     private static let askedFolders = "askedFolders"
+    private static let askedAccessibility = "askedAccessibility"
     private static let folderAccess = "folderAccess"
     private static let identityKey = "signingIdentity"
 
@@ -54,7 +57,7 @@ final class Permissions {
         let identity = Self.signingIdentity
         guard defaults.string(forKey: Self.identityKey) != identity else { return }
         defaults.set(identity, forKey: Self.identityKey)
-        for key in [Self.askedFolders, Self.askedScreen, Self.folderAccess] { defaults.removeObject(forKey: key) }
+        for key in [Self.askedFolders, Self.askedScreen, Self.askedAccessibility, Self.folderAccess] { defaults.removeObject(forKey: key) }
     }
 
     func refresh() async {
@@ -71,6 +74,7 @@ final class Permissions {
         default: speech = .notAsked
         }
         if CGPreflightScreenCaptureAccess() { screen = .allowed } else { screen = defaults.bool(forKey: Self.askedScreen) ? .denied : .notAsked }
+        accessibility = AXIsProcessTrusted() ? .allowed : (defaults.bool(forKey: Self.askedAccessibility) ? .denied : .notAsked)
         // Listing a protected folder is what makes macOS ask, so state is never probed that way. It is the result of the
         // one time we asked, on purpose, in requestFolders().
         if defaults.bool(forKey: Self.askedFolders) {
@@ -116,6 +120,13 @@ final class Permissions {
         await refresh()
     }
 
+    func requestAccessibility() async {
+        NSApp.activate(ignoringOtherApps: true)
+        defaults.set(true, forKey: Self.askedAccessibility)
+        _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+        await refresh()
+    }
+
     /// Touching each folder once is what makes macOS show its question, here with a reason instead of in the middle of a task.
     func requestFolders() async {
         NSApp.activate(ignoringOtherApps: true)
@@ -135,6 +146,7 @@ final class Permissions {
         await requestSpeech()
         await requestFolders()
         await requestScreen()
+        if accessibility != .allowed { await requestAccessibility() }
     }
 }
 

@@ -68,7 +68,7 @@ enum Notifier {
     static func narrator() -> Narrator {
         guard narrationEnabled, let omp = AgentSettings.ompURL else { return Narrator(model: nil) }
         let model = UserDefaults.standard.string(forKey: DefaultsKey.agentModel)
-        return Narrator(model: OMPOneShot(executable: omp, model: (model?.isEmpty ?? true) ? nil : model))
+        return Narrator(model: OMPOneShot(executable: omp, model: (model?.isEmpty ?? true) ? nil : model, environment: AgentSettings.keyEnvironment))
     }
 
     // MARK: Posting

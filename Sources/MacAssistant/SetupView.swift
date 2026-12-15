@@ -7,6 +7,8 @@ import SwiftUI
 struct SetupView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var permissions = Permissions()
+    @State private var setup = SetupAssistant.shared
+    @State private var key = ""
     @State private var working = false
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var follow = AppModel.companion.config.string("follow.mode")
@@ -17,6 +19,7 @@ struct SetupView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     header
+                    group("Connect me") { connectionGroup }
                     group("So I can reach you") {
                         row("bell.badge", "Notifications", "Tell you when I need a decision or finish something while you are in another app.",
                             permissions.notifications, pane: nil, action: { await permissions.requestNotifications() })
@@ -32,7 +35,10 @@ struct SetupView: View {
                         row("folder", "Documents, Desktop and Downloads", "Read and organize files when you ask. macOS asks once for each folder.",
                             permissions.folders, pane: "FilesAndFolders", action: { await permissions.requestFolders() })
                     }
-                    group("To watch other apps (optional)") {
+                    group("To work in other apps (optional)") {
+                        row("cursorarrow.click.2", "Accessibility", "Click and type in other apps when you ask me to do something there.",
+                            permissions.accessibility, pane: "Accessibility", action: { await permissions.requestAccessibility() })
+                        Divider().padding(.leading, 52)
                         row("rectangle.dashed.badge.record", "Screen Recording", "Show a small live view of an app while I work in it, even in another Space.",
                             permissions.screen, pane: "ScreenCapture", action: { await permissions.requestScreen() })
                         if permissions.screen == .allowed {
@@ -44,9 +50,7 @@ struct SetupView: View {
                             .padding(.horizontal, 14).padding(.bottom, 10)
                         }
                     }
-                    group("The assistant") {
-                        engineRow
-                    }
+                    group("To build new things (optional)") { toolsRow }
                     group("How you like it") {
                         VStack(alignment: .leading, spacing: 12) {
                             Picker("Follow along", selection: $follow) {
@@ -67,7 +71,8 @@ struct SetupView: View {
         }
         .frame(width: 560, height: 720)
         .task {
-            while !Task.isCancelled { await permissions.refresh(); try? await Task.sleep(nanoseconds: 1_000_000_000) }
+            if setup.connection == .unknown { Task { await setup.testEngine() } }
+            while !Task.isCancelled { await permissions.refresh(); await setup.refreshTools(); try? await Task.sleep(nanoseconds: 2_000_000_000) }
         }
     }
 
@@ -78,7 +83,7 @@ struct SetupView: View {
             IconTile(symbol: "sparkle", size: 56)
             VStack(alignment: .leading, spacing: 3) {
                 Text("Welcome to Mac Assistant").font(.title.weight(.semibold))
-                Text("A few permissions, so I can reach you and work for you. Everything stays on this Mac unless you choose a cloud model.")
+                Text("Paste a key, allow what you want, and I’ll take care of the rest. Your voice is processed on this Mac. What you ask, and what I read to answer, goes to DeepSeek.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -114,23 +119,74 @@ struct SetupView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var engineRow: some View {
-        HStack(spacing: 12) {
-            IconTile(symbol: "cpu", size: 34, tint: AgentSettings.ompURL == nil ? .orange : .green)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("OMP").font(.body.weight(.medium))
-                Text(AgentSettings.ompURL == nil ? "The assistant thinks through OMP, and it isn’t installed yet."
-                                                 : "Found, and ready to use with the login you already have.")
-                    .font(.caption).foregroundStyle(.secondary)
+    private var connectionGroup: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                IconTile(symbol: "key", size: 34, tint: setup.connection == .ready ? .green : .accentColor)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("DeepSeek key").font(.body.weight(.medium))
+                    Text("The one thing I need from you. It stays in this Mac’s Keychain.").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                switch setup.connection {
+                case .ready: Label("Connected", systemImage: "checkmark.circle.fill").font(.callout).foregroundStyle(.green)
+                case .checking: ProgressView().controlSize(.small)
+                default: Link("Get a key", destination: URL(string: "https://platform.deepseek.com/api_keys")!).font(.callout)
+                }
             }
-            Spacer()
-            if AgentSettings.ompURL == nil {
-                Button("Get OMP") { NSWorkspace.shared.open(URL(string: "https://github.com/can1357/oh-my-pi")!) }
-            } else {
-                Label("Ready", systemImage: "checkmark.circle.fill").font(.callout).foregroundStyle(.green)
+            if setup.connection != .ready {
+                HStack {
+                    SecureField("Paste your key here", text: $key).textFieldStyle(.roundedBorder).onSubmit(connect)
+                    Button("Connect", action: connect).disabled(setup.connection == .checking || key.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            if case .failed(let why) = setup.connection {
+                Label(why, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
+            if setup.connection == .ready {
+                HStack(spacing: 8) {
+                    if let entry = setup.pendingApproval {
+                        ApprovalRow(entry: entry)
+                    } else if setup.repairing {
+                        ProgressView().controlSize(.small)
+                        Text("Checking this Mac and fixing what I can…").font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text(summary).textSelection(.enabled).font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if setup.pendingApproval == nil {
+                        Spacer()
+                        Button("Check and Repair") { Task { await setup.repair() } }.controlSize(.small).disabled(setup.repairing)
+                    }
+                }
             }
         }
         .padding(14)
+    }
+
+    private var toolsRow: some View {
+        HStack(spacing: 12) {
+            IconTile(symbol: "hammer", size: 34, tint: setup.developerTools ? .green : .accentColor)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Apple’s developer tools").font(.body.weight(.medium))
+                Text("Free, from Apple. I need them to build new windows and tools for you.").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if setup.developerTools { Label("Ready", systemImage: "checkmark.circle.fill").font(.callout).foregroundStyle(.green) }
+            else { Button("Install") { Task { await DeveloperTools.requestInstall() } } }
+        }
+        .padding(14)
+    }
+
+    private var summary: AttributedString {
+        let text = setup.repairSummary ?? "Something not working? I can look for the problem and fix it."
+        return (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
+    }
+
+    private func connect() {
+        let value = key
+        key = ""
+        Task { await setup.connect(deepSeekKey: value) }
     }
 
     private var followHelp: String {

@@ -4,6 +4,22 @@ A personal AI assistant for macOS that lives in the menu bar, works in the backg
 
 Transcribing audio, video and WhatsApp exports is one of the things it can do, not the only one.
 
+## Install
+
+You need a Mac with Apple Silicon (M1 or later), macOS 15 or later, and a [DeepSeek key](https://platform.deepseek.com/api_keys). Open Terminal, paste this line and press Return:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/wsmontes/Mac-Assistant/main/install.sh | bash
+```
+
+It downloads the [latest release](https://github.com/wsmontes/Mac-Assistant/releases/latest) (about 300 MB), checks it, puts it in Applications and opens it. Paste your key in the window that appears. The assistant then checks the Mac and fixes what it can, asking before each change. Run the same line again to update: settings, memory and permissions stay.
+
+What travels inside the app: the engine ([OMP](https://github.com/can1357/oh-my-pi)) and a speech model, so nothing else has to be installed first. What cannot travel is set up from the same window, and is optional: Apple's developer tools (only to build new windows and tools), larger speech models (downloaded when you choose one), and the Chrome extension (to work in your own Chrome).
+
+**Prefer not to use Terminal?** Download `MacAssistant.zip` from the release, open it and move the app to Applications. The app is signed but not notarized by Apple, so macOS blocks the first opening: go to System Settings > Privacy & Security and click **Open Anyway**.
+
+If something stops working, open Settings > General > **Set Up and Repair…** and click **Check and Repair**.
+
 ## What it does
 
 - **Assistant.** Chat, or press **⌥Space** from any app for a quick panel. It runs on [OMP](https://github.com/can1357/oh-my-pi) over the Agent Client Protocol and uses the login you already have there. Keys for OpenAI, Anthropic and DeepSeek are stored in the Keychain.
@@ -48,7 +64,7 @@ Pick how closely you follow in Settings: **Quiet** (only approvals and finished 
 
 ## First run and permissions
 
-The first time it opens, Mac Assistant walks you through every permission macOS will ask for, each with its reason: notifications, microphone and speech (voice), your Documents, Desktop and Downloads folders, and screen recording (live view). Each one is optional except notifications, which are recommended. "Allow Everything" asks for them in turn. Review them later in Settings.
+The first time it opens, Mac Assistant asks for your DeepSeek key, tests it, and runs one task that checks the Mac and repairs what it can (`setup_check` is the tool behind it). The same window walks you through every permission macOS will ask for, each with its reason: notifications, microphone and speech (voice), your Documents, Desktop and Downloads folders, accessibility (working in other apps) and screen recording (live view). Each one is optional except notifications, which are recommended. "Allow Everything" asks for them in turn. Review them later in Settings.
 
 `scripts/package.sh` signs the app with your Apple Development or Developer ID certificate from the Keychain. That keeps one stable identity, so macOS remembers the permissions you grant across rebuilds. With an ad-hoc signature every build looks like a new app and macOS asks again. Override with `SIGN_IDENTITY="..."`, or `SIGN_IDENTITY=-` for ad-hoc.
 
@@ -59,10 +75,11 @@ swift run MacAssistant              # development
 ./scripts/package.sh                # dist/MacAssistant.app and a .dmg, with Whisper models bundled
 # Move the app to /Applications once. From then on self_update replaces it there (see "Updating itself").
 MODELS="" ./scripts/package.sh      # small build that downloads models on demand
+RELEASE=1 ./scripts/package.sh      # what other people download: engine and speech model inside, plus the .zip for install.sh
 swift test
 ```
 
-Requires macOS 15 or later on Apple Silicon (Apple's transcription engine needs macOS 26) and, for the assistant, [OMP](https://github.com/can1357/oh-my-pi). Building the app bundle also needs Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`), because only Xcode extracts the App Intents metadata.
+Requires macOS 15 or later on Apple Silicon (Apple's transcription engine needs macOS 26) and, for a build from source, [OMP](https://github.com/can1357/oh-my-pi) in your PATH (the release carries its own). Building the app bundle also needs Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`), because only Xcode extracts the App Intents metadata.
 
 ## Updating itself
 

@@ -9,8 +9,11 @@ public protocol OneShotModel: Sendable {
 public struct OMPOneShot: OneShotModel {
     public let executable: URL
     public let model: String?
+    /// Provider keys. The app keeps them in the Keychain, so OMP only has them when they are passed.
+    public let environment: [String: String]
 
-    public init(executable: URL, model: String? = nil) {
+    public init(executable: URL, model: String? = nil, environment: [String: String] = [:]) {
+        self.environment = environment
         self.executable = executable
         self.model = model
     }
@@ -25,7 +28,7 @@ public struct OMPOneShot: OneShotModel {
         let home = NSHomeDirectory()
         var environment = ProcessInfo.processInfo.environment
         environment["PATH"] = (["\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"] + (environment["PATH"]?.split(separator: ":").map(String.init) ?? [])).joined(separator: ":")
-        process.environment = environment
+        process.environment = environment.merging(self.environment) { _, new in new }
         let out = Pipe()
         process.standardOutput = out
         process.standardError = FileHandle.nullDevice

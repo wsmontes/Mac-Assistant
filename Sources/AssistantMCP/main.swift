@@ -8,7 +8,7 @@ if CommandLine.arguments.contains("--bridge") { BridgeProxy.run() }
 if CommandLine.arguments.contains("--bridge-check") { BridgeProxy.check() }
 
 let settings = TranscriptionSettings(environment: ProcessInfo.processInfo.environment)
-let version = "0.1.0"
+let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.2.0"
 
 func send(_ message: JSONValue) {
     guard let data = try? JSONEncoder().encode(message) else { return }
@@ -152,6 +152,9 @@ let companionTools: [JSONValue] = [
         "reason": prop("string", "start: what changed, in one sentence the user understands."),
         "then": prop("string", "start: what to do once the new version is running, as a complete instruction. Include how to check that the change works."),
      ], required: ["action"]), "annotations": rw],
+    ["name": "setup_check",
+     "description": "Check what Mac Assistant depends on right now: engine, account, developer tools, Chrome and its extension, free disk space and each macOS permission. Use it when something does not work or the user asks you to check or repair yourself. Read-only.",
+     "inputSchema": schema([:], required: []), "annotations": ro],
     ["name": "environment_info",
      "description": "Read a structured catalogue of this Mac's local environment and Mac Assistant's capabilities: app and host info, paths, available tools, agents, extensions, memory/tasks/routines counts, transcription engines and relevant settings. Read-only, local only: it does not scan the network or change anything.",
      "inputSchema": schema([:], required: []), "annotations": ro],
@@ -205,7 +208,10 @@ func openAppURL(host: String, _ items: [String: String]) throws {
     components.queryItems = items.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
     let open = Process()
     open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-    open.arguments = ["-g", components.string ?? ""]   // -g: never take the focus from what the user is doing
+    // To the app this helper belongs to, since another copy may be installed. -g: never take the focus from the user.
+    let app = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    open.arguments = ["-g"] + (app.pathExtension == "app" ? ["-a", app.path] : []) + [components.string ?? ""]
     try open.run(); open.waitUntilExit()
     guard open.terminationStatus == 0 else { throw ToolFailure(message: "Mac Assistant could not be reached.") }
 }
@@ -549,6 +555,8 @@ func runTool(_ name: String, _ args: JSONValue, progressToken: JSONValue?) async
              "command": .string(([$0.executable] + $0.arguments).joined(separator: " "))]
         })
 
+    case "setup_check":
+        return try await setupCheck()
     case "environment_info":
         do {
             let taskStore = try TaskStore()
@@ -575,6 +583,19 @@ func runTool(_ name: String, _ args: JSONValue, progressToken: JSONValue?) async
     default:
         throw ToolFailure(message: "Unknown tool: \(name)")
     }
+}
+
+/// macOS answers about permissions only to the app itself, so the app writes the report and this reads it.
+func setupCheck() async throws -> JSONValue {
+    let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("MacAssistant/Diagnostics.json")
+    let asked = Date()
+    try openAppURL(host: "diagnose", [:])
+    for _ in 0..<40 {
+        try await Task.sleep(nanoseconds: 250_000_000)
+        if let written = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date, written >= asked,
+           let data = try? Data(contentsOf: file), let report = try? JSONDecoder().decode(JSONValue.self, from: data) { return report }
+    }
+    throw ToolFailure(message: "The app did not answer. Ask the user to open Mac Assistant again.")
 }
 
 /// Runs the updater that ships inside this app. It detaches itself, so it survives the restart it causes.

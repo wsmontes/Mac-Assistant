@@ -1,13 +1,20 @@
 #!/bin/bash
 # Builds dist/MacAssistant.app and a .dmg.
 #
+# RELEASE=1 builds what other people download: the engine (OMP) and a speech model travel inside the app, nothing points at
+# this Mac, and dist/ also gets the .zip and checksum that install.sh uses.
+#
 # The app target is built by Xcode, because only an Xcode build extracts the App Intents metadata that Spotlight,
-# Shortcuts and Siri read. The tool server comes from the Swift package. Models are added after, then everything is signed.
+# Shortcuts and Siri read. So is the tool server inside it. Models are added after, then everything is signed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 APP_NAME="MacAssistant"
-VERSION="${VERSION:-0.1.0}"
+VERSION="${VERSION:-0.2.0}"
+RELEASE="${RELEASE:-}"
+# The engine version this app is tested with. The checksums come from that release's SHA256SUMS.txt.
+OMP_VERSION="19.6.0"
+OMP_SHA256="7766357b8afc38f3954371b4f873aad4cab09b85c441713bada035c3ad37e453"
 DIST="dist"
 # APP_OUT: build somewhere else. scripts/self-update.py uses it to build beside the running app and swap afterwards.
 APP="${APP_OUT:-$DIST/$APP_NAME.app}"
@@ -32,13 +39,10 @@ xcodebuild -project MacAssistant.xcodeproj -scheme MacAssistantApp -configuratio
   MARKETING_VERSION="$VERSION" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > .build/xcodebuild.log 2>&1 \
   || { tail -30 .build/xcodebuild.log >&2; echo "xcodebuild failed, see .build/xcodebuild.log" >&2; exit 1; }
 
-swift build -c release --arch arm64 --product assistant-mcp
-BIN_DIR="$(swift build -c release --arch arm64 --show-bin-path)"
-
 # Remove only our own outputs: Finder may have dist/ open and keeps recreating .DS_Store inside it.
 mkdir -p "$DIST" "$(dirname "$APP")"
 rm -rf "$APP"
-[ -n "${APP_OUT:-}" ] || rm -f "$DIST"/*.dmg
+[ -n "${APP_OUT:-}" ] || rm -f "$DIST"/*.dmg "$DIST"/*.zip "$DIST"/*.sha256
 BUILT=".build/xcode/Build/Products/Release/$APP_NAME.app"
 ditto "$BUILT" "$APP"
 # xcodebuild registers its unsigned (ad-hoc) output with Launch Services, and URLs like macassistant:// then open that copy.
@@ -46,15 +50,16 @@ ditto "$BUILT" "$APP"
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 "$LSREGISTER" -u "$PWD/$BUILT" >/dev/null 2>&1 || true
 rm -rf "$BUILT"
-cp "$BIN_DIR/assistant-mcp" "$APP/Contents/MacOS/assistant-mcp"
+cp .build/xcode/Build/Products/Release/assistant-mcp "$APP/Contents/MacOS/assistant-mcp"
 # The updater ships with the app, so the copy that runs always belongs to a version that works.
 cp scripts/self-update.py "$APP/Contents/Resources/self-update.py"
-printf '%s\n' "$PWD" > "$APP/Contents/Resources/source-repo.txt"
+[ -n "$RELEASE" ] || printf '%s\n' "$PWD" > "$APP/Contents/Resources/source-repo.txt"
 [ -d "$APP/Contents/Resources/Metadata.appintents" ] || { echo "App Intents metadata is missing from the build" >&2; exit 1; }
 
 # Bundle Whisper models so the app works offline from the first launch.
 # MODELS: space-separated WhisperKit variants. Use MODELS="" for a small app that downloads on demand.
 # MODELS_SOURCE: a folder in the Hugging Face layout (default: where WhisperKit downloads them).
+if [ -n "$RELEASE" ]; then MODELS="${MODELS-base}"; fi   # larger models download when chosen
 MODELS="${MODELS-base large-v3-v20240930_turbo}"
 MODELS_SOURCE="${MODELS_SOURCE:-$HOME/Documents/huggingface}"
 REPO_PATH="models/argmaxinc/whisperkit-coreml"
@@ -75,12 +80,38 @@ for variant in $MODELS; do
   ditto "$MODELS_SOURCE/models/openai/$tok" "$APP/Contents/Resources/Models/models/openai/$tok"
 done
 
+if [ -n "$RELEASE" ]; then
+  omp=".build/omp-$OMP_VERSION"
+  matches() { [ "$(shasum -a 256 "$1" 2>/dev/null | cut -d' ' -f1)" = "$OMP_SHA256" ]; }
+  matches "$omp" || curl -fL --retry 3 -o "$omp" "https://github.com/can1357/oh-my-pi/releases/download/v$OMP_VERSION/omp-darwin-arm64"
+  matches "$omp" || { echo "The engine does not match its checksum." >&2; exit 1; }
+  mkdir -p "$APP/Contents/Helpers" "$APP/Contents/Resources/Licenses"
+  cp -c "$omp" "$APP/Contents/Helpers/omp"; chmod 755 "$APP/Contents/Helpers/omp"
+  curl -fsSL --retry 3 -o "$APP/Contents/Resources/Licenses/OMP.txt" "https://raw.githubusercontent.com/can1357/oh-my-pi/v$OMP_VERSION/LICENSE"
+  for license in .build/checkouts/*/LICENSE*; do cp "$license" "$APP/Contents/Resources/Licenses/$(basename "$(dirname "$license")").txt"; done
+  cp LICENSE "$APP/Contents/Resources/Licenses/MacAssistant.txt"
+  # Nothing in a public download may carry this Mac's paths. Debug symbols do.
+  strip -S "$APP/Contents/MacOS/$APP_NAME" "$APP/Contents/MacOS/assistant-mcp" 2>/dev/null
+  if grep -rl "$HOME" "$APP/Contents" ; then echo "A file above contains a path from this Mac." >&2; exit 1; fi
+fi
+
 echo "Signing with: $IDENTITY"
-codesign --force --deep --sign "$IDENTITY" "$APP"
+# Inside out, one by one: --deep would also replace the engine's own signature.
+STAMP=(); [ -z "$RELEASE" ] || STAMP=(--timestamp)
+sign() { codesign --force ${STAMP[@]+"${STAMP[@]}"} --sign "$IDENTITY" "$1"; }
+for item in "$APP"/Contents/Frameworks/*; do [ ! -e "$item" ] || sign "$item"; done
+sign "$APP/Contents/MacOS/assistant-mcp"
+sign "$APP"
+codesign --verify --deep --strict "$APP"
 
 # Only one copy may answer macassistant:// links: the installed one, when there is one.
 [ -n "${APP_OUT:-}" ] || [ -d "/Applications/$APP_NAME.app" ] || "$LSREGISTER" -f "$PWD/$APP" >/dev/null 2>&1 || true
 
 if [ "${1:-}" = "--no-dmg" ]; then echo "Built $APP"; exit 0; fi
+if [ -n "$RELEASE" ]; then
+  ditto -c -k --norsrc --noextattr --noqtn --keepParent "$APP" "$DIST/$APP_NAME.zip"
+  (cd "$DIST" && shasum -a 256 "$APP_NAME.zip" > "$APP_NAME.zip.sha256")
+  echo "Built $APP and $DIST/$APP_NAME.zip"; exit 0
+fi
 hdiutil create -volname "$APP_NAME" -srcfolder "$APP" -ov -format UDZO "$DIST/$APP_NAME-$VERSION.dmg" >/dev/null
 echo "Built $APP and $DIST/$APP_NAME-$VERSION.dmg"

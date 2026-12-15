@@ -3,7 +3,7 @@ import Security
 
 /// API keys live in the macOS Keychain, never in preferences or files.
 enum KeychainStore {
-    static let service = "com.wsmontes.mac-assistant"
+    static let service = Bundle.main.bundleIdentifier ?? "com.wsmontes.mac-assistant"
 
     enum Account: String, CaseIterable, Identifiable {
         case openai, anthropic, deepseek, transcription

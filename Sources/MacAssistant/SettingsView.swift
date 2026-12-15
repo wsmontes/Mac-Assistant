@@ -47,9 +47,9 @@ private struct GeneralSettings: View {
                 Text("Opens a small panel from any app. Turn this off if another app uses the same shortcut.")
             }
             Section {
-                Button("Review Permissions…") { openWindow(id: "setup"); NSApp.activate(ignoringOtherApps: true) }
+                Button("Set Up and Repair…") { openWindow(id: "setup"); NSApp.activate(ignoringOtherApps: true) }
             } footer: {
-                Text("Notifications, microphone, speech, folders and screen recording, and what each is for.")
+                Text("Your DeepSeek key, every macOS permission and what it is for, and a check that lets the assistant fix its own problems.")
             }
             Section {
                 Picker("Follow along", selection: followBinding) {

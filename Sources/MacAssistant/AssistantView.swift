@@ -51,10 +51,19 @@ struct AssistantView: View {
         if AgentSettings.ompURL == nil {
             HStack(spacing: 10) {
                 Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
-                Text("The assistant needs OMP to think, and it isn’t installed.").font(.callout)
+                Text("The assistant’s engine (OMP) is missing. Installing Mac Assistant again brings it back.").font(.callout)
                 Spacer()
-                Button("Get OMP") { NSWorkspace.shared.open(URL(string: "https://github.com/can1357/oh-my-pi")!) }.controlSize(.small)
+                Button("Download…") { NSWorkspace.shared.open(URL(string: "https://github.com/wsmontes/Mac-Assistant/releases/latest")!) }.controlSize(.small)
                 SettingsLink { Text("Set Location…") }.controlSize(.small)
+            }
+            .padding(.horizontal, 20).padding(.vertical, 10)
+            .background(.orange.opacity(0.09))
+        } else if !AgentSettings.hasAccount {
+            HStack(spacing: 10) {
+                Image(systemName: "key.fill").foregroundStyle(.orange)
+                Text("Add your DeepSeek key and I’ll set up the rest.").font(.callout)
+                Spacer()
+                Button("Set Up…") { openWindow(id: "setup"); NSApp.activate(ignoringOtherApps: true) }.controlSize(.small)
             }
             .padding(.horizontal, 20).padding(.vertical, 10)
             .background(.orange.opacity(0.09))
