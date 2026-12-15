@@ -16,7 +16,7 @@ It downloads the [latest release](https://github.com/wsmontes/Mac-Assistant/rele
 
 What travels inside the app: the engine ([OMP](https://github.com/can1357/oh-my-pi)) and a speech model, so nothing else has to be installed first. What cannot travel is set up from the same window, and is optional: Apple's developer tools (only to build new windows and tools), larger speech models (downloaded when you choose one), and the Chrome extension (to work in your own Chrome).
 
-**Prefer not to use Terminal?** Download `MacAssistant.zip` from the release, open it and move the app to Applications. The app is signed but not notarized by Apple, so macOS blocks the first opening: go to System Settings > Privacy & Security and click **Open Anyway**.
+**Prefer not to use Terminal?** Download `MacAssistant.zip` from the release, open it, move the app to Applications and open it. It is notarized by Apple.
 
 If something stops working, open Settings > General > **Set Up and Repair…** and click **Check and Repair**.
 
@@ -75,7 +75,8 @@ swift run MacAssistant              # development
 ./scripts/package.sh                # dist/MacAssistant.app and a .dmg, with Whisper models bundled
 # Move the app to /Applications once. From then on self_update replaces it there (see "Updating itself").
 MODELS="" ./scripts/package.sh      # small build that downloads models on demand
-RELEASE=1 ./scripts/package.sh      # what other people download: engine and speech model inside, plus the .zip for install.sh
+RELEASE=1 ./scripts/package.sh      # what other people download: engine and speech model inside, plus the .zip for install.sh.
+                                    # Needs a Developer ID certificate, and NOTARY_KEY, NOTARY_KEY_ID and NOTARY_ISSUER
 swift test
 ```
 

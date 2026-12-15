@@ -10,7 +10,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 APP_NAME="MacAssistant"
-VERSION="${VERSION:-0.2.0}"
+VERSION="${VERSION:-0.2.1}"
 RELEASE="${RELEASE:-}"
 # The engine version this app is tested with. The checksums come from that release's SHA256SUMS.txt.
 OMP_VERSION="19.6.0"
@@ -28,7 +28,18 @@ fi
 # Sign with a real identity so macOS remembers the permissions you grant across rebuilds. An ad-hoc signature
 # ("-") makes every build look like a new app, and macOS asks for everything again, so it has to be asked for.
 # Override with SIGN_IDENTITY="Developer ID Application: ..." or SIGN_IDENTITY=- for ad-hoc.
-IDENTITY="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | grep -E 'Apple Development|Developer ID Application' | head -1 | sed -E 's/.*"(.*)"/\1/' || true)}"
+# A release is signed with Developer ID, the only certificate Apple notarizes. Builds for this Mac keep Apple Development, so
+# the permissions already granted here stay.
+identity() { security find-identity -v -p codesigning | grep "$1" | head -1 | sed -E 's/.*"(.*)"/\1/' || true; }
+IDENTITY="${SIGN_IDENTITY:-}"
+if [ -z "$IDENTITY" ] && [ -n "$RELEASE" ]; then
+  IDENTITY="$(identity 'Developer ID Application')"
+  [ -n "$IDENTITY" ] || { echo "A release needs a Developer ID Application certificate. Create it in Xcode > Settings > Accounts > Manage Certificates." >&2; exit 1; }
+  # NOTARY_KEY: an App Store Connect API key file (.p8), with its NOTARY_KEY_ID and NOTARY_ISSUER.
+  [ -f "${NOTARY_KEY:-}" ] && [ -n "${NOTARY_KEY_ID:-}" ] && [ -n "${NOTARY_ISSUER:-}" ] || { echo "Set NOTARY_KEY, NOTARY_KEY_ID and NOTARY_ISSUER to notarize the release." >&2; exit 1; }
+fi
+[ -n "$IDENTITY" ] || IDENTITY="$(identity 'Apple Development')"
+[ -n "$IDENTITY" ] || IDENTITY="$(identity 'Developer ID Application')"
 [ -n "$IDENTITY" ] || { echo "No signing certificate found. Add one in Xcode, or set SIGN_IDENTITY=- for a throwaway ad-hoc build." >&2; exit 1; }
 
 command -v xcodegen >/dev/null || { echo "xcodegen is required: brew install xcodegen" >&2; exit 1; }
@@ -97,7 +108,8 @@ fi
 
 echo "Signing with: $IDENTITY"
 # Inside out, one by one: --deep would also replace the engine's own signature.
-STAMP=(); [ -z "$RELEASE" ] || STAMP=(--timestamp)
+# Notarization asks for the hardened runtime, which in turn needs the microphone and control of other apps declared.
+STAMP=(); [ -z "$RELEASE" ] || STAMP=(--timestamp --options runtime --entitlements Resources/Release.entitlements)
 sign() { codesign --force ${STAMP[@]+"${STAMP[@]}"} --sign "$IDENTITY" "$1"; }
 for item in "$APP"/Contents/Frameworks/*; do [ ! -e "$item" ] || sign "$item"; done
 sign "$APP/Contents/MacOS/assistant-mcp"
@@ -109,7 +121,17 @@ codesign --verify --deep --strict "$APP"
 
 if [ "${1:-}" = "--no-dmg" ]; then echo "Built $APP"; exit 0; fi
 if [ -n "$RELEASE" ]; then
-  ditto -c -k --norsrc --noextattr --noqtn --keepParent "$APP" "$DIST/$APP_NAME.zip"
+  archive() { rm -f "$DIST/$APP_NAME.zip"; ditto -c -k --norsrc --noextattr --noqtn --keepParent "$APP" "$DIST/$APP_NAME.zip"; }
+  archive
+  if [ -n "${NOTARY_KEY:-}" ]; then
+    echo "Waiting for Apple to notarize…"
+    xcrun notarytool submit "$DIST/$APP_NAME.zip" --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" --wait | tee .build/notary.log
+    grep -q "status: Accepted" .build/notary.log || { echo "Apple did not accept it. See: xcrun notarytool log <id>" >&2; exit 1; }
+    # The approval travels inside the app, so the first opening works offline too.
+    xcrun stapler staple -q "$APP"
+    spctl --assess --type execute "$APP"
+    archive
+  fi
   (cd "$DIST" && shasum -a 256 "$APP_NAME.zip" > "$APP_NAME.zip.sha256")
   echo "Built $APP and $DIST/$APP_NAME.zip"; exit 0
 fi
