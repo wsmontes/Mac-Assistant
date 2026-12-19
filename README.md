@@ -1,8 +1,12 @@
 # Mac Assistant
 
-A personal AI assistant for macOS that lives in the menu bar, works in the background and extends itself. Ask it for a new window, a small tool or an automation and it builds one, shows it to you and keeps every version so you can undo.
+Mac Assistant is a personal AI assistant that lives in your Mac’s menu bar. It can work in the background, run scheduled tasks and build tools you can use again.
 
-Transcribing audio, video and WhatsApp exports is one of the things it can do, not the only one.
+> Make me a small window that lists the PDFs in Downloads, newest first, with a button to open each file.
+
+Mac Assistant can build that window as an [extension](#extensions). Tomorrow you can open it again without finding the chat. Ask for a search box, try it out, and restore the previous version if you liked it better.
+
+You can type, speak or send a voice note through [Telegram](#telegram). If you use Codex or Claude Code, Mac Assistant can delegate tasks to them too.
 
 ## Install
 
