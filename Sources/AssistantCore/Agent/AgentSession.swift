@@ -197,6 +197,7 @@ public final class AgentSession {
     private var connection: ACPConnection?
     private var sessionID: String?
     private var needsRestart = false
+    private var connectionID = UUID()
     private var eventTask: Task<Void, Never>?
     private var resolvers: [UUID: (PermissionOption?) -> Void] = [:]
     private var toolEntries: [String: AgentEntry] = [:]
@@ -204,7 +205,6 @@ public final class AgentSession {
     private var toolCode: [String: String] = [:]
 
     private enum Event: Sendable {
-        case update(JSONValue)
         case permission(JSONValue, @Sendable (JSONValue) -> Void)
         case question(JSONValue, @Sendable (JSONValue) -> Void)
         case exited(String)
@@ -639,10 +639,14 @@ public final class AgentSession {
         if let model = config.preferredModel ?? currentModel { arguments += ["--model", model] }
         if let overlay = config.settingsOverlay, FileManager.default.fileExists(atPath: overlay.path) { arguments += ["--config", overlay.path] }
 
+        let sourceID = UUID()
+        connectionID = sourceID
         let connection = ACPConnection(
             executable: omp, arguments: arguments, environment: environment, workingDirectory: config.workingDirectory,
-            onNotification: { method, params in
-                if method == "session/update", let update = params["update"] { continuation.yield(.update(update)) }
+            onNotification: { @MainActor [weak self] method, params in
+                guard let self, self.connection != nil, self.connectionID == sourceID,
+                      method == "session/update", let update = params["update"] else { return }
+                self.handleUpdate(update)
             },
             onRequest: { method, params in
                 switch method {
@@ -733,7 +737,6 @@ public final class AgentSession {
 
     private func handle(_ event: Event) {
         switch event {
-        case .update(let update): handleUpdate(update)
         case .permission(let params, let resolve): handlePermission(params, resolve)
         case .question(let params, let resolve):
             switch AgentQuestion(params) {

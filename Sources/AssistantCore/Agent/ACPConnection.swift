@@ -10,7 +10,7 @@ public struct ACPError: Error, LocalizedError, Sendable {
 /// A JSON-RPC 2.0 connection to an Agent Client Protocol agent over a child process's stdio
 /// (newline-delimited JSON).
 public actor ACPConnection {
-    public typealias NotificationHandler = @Sendable (String, JSONValue) -> Void
+    public typealias NotificationHandler = @Sendable (String, JSONValue) async -> Void
     /// Answers requests the agent makes of us, such as `session/request_permission`.
     public typealias RequestHandler = @Sendable (String, JSONValue) async -> Result<JSONValue, ACPError>
 
@@ -116,7 +116,7 @@ public actor ACPConnection {
 
     // MARK: Receiving
 
-    private func handle(line: String) {
+    private func handle(line: String) async {
         guard let message = try? JSONDecoder().decode(JSONValue.self, from: Data(line.utf8)) else { return }
         let method = message["method"]?.string
         let id = message["id"]
@@ -129,7 +129,8 @@ public actor ACPConnection {
                 await self?.respond(id: id, result)
             }
         } else if let method {
-            onNotification(method, message["params"] ?? .null)
+            // The next line can finish the prompt. Apply this update before resuming its waiter.
+            await onNotification(method, message["params"] ?? .null)
         } else if let key = message["id"]?.int, let continuation = pending.removeValue(forKey: key) {
             if let error = message["error"] {
                 continuation.resume(throwing: ACPError(code: error["code"]?.int ?? -32000, message: error["message"]?.string ?? "Unknown error"))

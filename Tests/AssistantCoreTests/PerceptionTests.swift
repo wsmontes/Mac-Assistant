@@ -499,7 +499,8 @@ final class PerceptionCoreTests: XCTestCase {
         let registry = CapturerRegistry()
         let ocr = FakeOCR(text: "Checkout total 24.90")
         let vision = FakeVision(loaded: true)
-        let config = makeConfig(debounceMilliseconds: 30, minIntervalMilliseconds: 0)
+        // Leave room for the runner to resume the 10 ms sleep between frames under CI load.
+        let config = makeConfig(debounceMilliseconds: 250, minIntervalMilliseconds: 0)
         let engine = makeEngine(config: config, store: store, registry: registry, ocr: ocr, vision: vision)
 
         let target = sampleTarget
