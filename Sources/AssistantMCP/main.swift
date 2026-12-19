@@ -10,9 +10,11 @@ if CommandLine.arguments.contains("--bridge-check") { BridgeProxy.check() }
 let settings = TranscriptionSettings(environment: ProcessInfo.processInfo.environment)
 let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.2.0"
 
+private let outputLock = NSLock()
 func send(_ message: JSONValue) {
     guard let data = try? JSONEncoder().encode(message) else { return }
-    FileHandle.standardOutput.write(data + Data("\n".utf8))
+    // Tools answer side by side, and each message has to stay whole.
+    outputLock.withLock { FileHandle.standardOutput.write(data + Data("\n".utf8)) }
 }
 
 func log(_ text: String) { FileHandle.standardError.write(Data((text + "\n").utf8)) }
@@ -105,12 +107,7 @@ let ro: JSONValue = ["readOnlyHint": true, "destructiveHint": false]
 let rw: JSONValue = ["readOnlyHint": false, "destructiveHint": false]
 let weekdaysProp: JSONValue = ["type": "array", "items": ["type": "integer"], "description": "daily only: 1 = Sunday … 7 = Saturday. Default: every day."]
 let companionTools: [JSONValue] = [
-    ["name": "memory_remember", "description": "Save a durable fact or preference about the user. Do not save secrets. Optional origin records who saved it (default: assistant).",
-     "inputSchema": schema(["text": prop("string", "The fact, as a short sentence."), "tags": ["type": "array", "items": ["type": "string"]],
-                            "origin": prop("string", "Provenance label, for example assistant, conductor or agent:codex.")], required: ["text"]), "annotations": rw],
-    ["name": "memory_recall", "description": "Search saved memories. An empty query returns the newest.",
-     "inputSchema": schema(["query": prop("string", "Words to look for."), "limit": prop("integer", "Default 10.")], required: []), "annotations": ro],
-    ["name": "memory_forget", "description": "Delete one saved memory by id (from memory_recall).",
+    ["name": "memory_forget", "description": "Delete one saved fact by id: the part after note: in its ref.",
      "inputSchema": schema(["id": prop("string", "Memory id.")], required: ["id"]), "annotations": rw],
     ["name": "routine_create", "description": "Schedule something to do on your own. At the time, the app sends the prompt to you. kind once needs at (ISO 8601 with time zone); every needs minutes; daily needs time (HH:mm, local).",
      "inputSchema": schema(["title": prop("string", "Short name."), "prompt": prop("string", "What to do when it runs, written as an instruction to yourself."),
@@ -119,6 +116,8 @@ let companionTools: [JSONValue] = [
                            required: ["title", "prompt", "kind"]), "annotations": rw],
     ["name": "routine_list", "description": "List scheduled routines.", "inputSchema": schema([:], required: []), "annotations": ro],
     ["name": "routine_cancel", "description": "Delete a routine by id.", "inputSchema": schema(["id": prop("string", "Routine id.")], required: ["id"]), "annotations": rw],
+    ["name": "confirm_with_user", "description": "Ask the user to approve one critical step right before you do it on screen: deleting, sending a message, posting, buying, paying, accepting terms, changing an account, or anything that cannot be undone. The user sees Allow and Deny. Answers approved only if they allowed it.",
+     "inputSchema": schema(["action": prop("string", "Exactly what will happen, in the user's language, in one short sentence: what, to whom or where, and the amount if money is involved.")], required: ["action"]), "annotations": rw],
     ["name": "notify_user", "description": "Show a macOS notification.",
      "inputSchema": schema(["title": prop("string", "Heading."), "body": prop("string", "Text.")], required: ["body"]), "annotations": rw],
     ["name": "speak", "description": "Say something aloud on the Mac.",
@@ -129,13 +128,14 @@ let companionTools: [JSONValue] = [
      "inputSchema": schema(["key": prop("string", "Dotted key."), "value": ["description": "New value (any JSON)."]], required: ["key", "value"]), "annotations": rw],
     ["name": "present", "description": "Go beyond text: show the user a living card in a floating glass panel. You write a self-contained HTML page (inline CSS, JS, SVG, canvas, CSS animations; images as data: URIs; no network). The page gets the macOS theme and a transparent background over the system blur, so design for light and dark. Use it for visual answers, charts, timers, mood pieces, cards with buttons, small games. Links with href \"macassistant-say:text\" send that text back to you as the user's reply. Optional sound, haptic tap and narration read aloud.",
      "inputSchema": schema([
-        "title": prop("string", "Short title, also used for accessibility."), "html": prop("string", "The page body or a full HTML document."),
+        "title": prop("string", "Short title, also used for accessibility."), "html": prop("string", "The page body or a full HTML document."), "path": prop("string", "Or a file that holds it."),
+        "keep": prop("boolean", "Keep it in the user's Materials. Default true, or false when seconds is set. Use false for timers, small choices and celebrations."), "summary": prop("string", "One sentence about what it says, for finding it later."),
         "width": prop("integer", "Points. Default 420."), "height": prop("integer", "Points. Default 300."),
         "placement": ["type": "string", "enum": ["center", "corner", "top", "fullscreen"], "description": "Default center."],
         "seconds": prop("integer", "Fade out after this many seconds. 0 (default) stays until closed."),
         "sound": ["type": "string", "enum": .array(StageStore.sounds.map { .string($0) })], "narration": prop("string", "Read aloud while showing."),
         "haptic": prop("boolean", "Tap the trackpad when it appears. Default true."),
-     ], required: ["title", "html"]), "annotations": rw],
+     ], required: ["title"]), "annotations": rw],
     ["name": "sync_status", "description": "Show whether GitHub sync is set up and when it last ran.", "inputSchema": schema([:], required: []), "annotations": ro],
     ["name": "sync_now", "description": "Save settings, memory, routines and extensions to the private GitHub state repository and bring in changes from other machines. The first call needs repo (owner/name); it is created as a private repository if missing. API keys are never synced.",
      "inputSchema": schema(["repo": prop("string", "owner/name. Saved to sync.remote.")], required: []), "annotations": rw],
@@ -193,7 +193,7 @@ let perceptionTools: [JSONValue] = [
 ]
 
 // Declared after every tool array it references: top-level globals are initialized in source order.
-let environmentToolNames: [String] = (tools + extensionTools + liveViewTools + perceptionTools + companionTools).compactMap { $0["name"]?.string }
+let environmentToolNames: [String] = (tools + extensionTools + liveViewTools + perceptionTools + companionTools + Making.tools).compactMap { $0["name"]?.string }
 
 func perceptionTaskID(_ args: JSONValue) -> String? {
     if let requested = args["task_id"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines), !requested.isEmpty { return requested }
@@ -255,6 +255,7 @@ func safeName(_ name: String) -> String {
 // MARK: Tools
 
 func runTool(_ name: String, _ args: JSONValue, progressToken: JSONValue?) async throws -> JSONValue {
+    if let answer = try await Making.run(name, args, progressToken: progressToken) { return answer }
     switch name {
     case "whatsapp_inspect":
         let export = try WhatsAppExport.open(try url(args, "path"))
@@ -422,29 +423,14 @@ func runTool(_ name: String, _ args: JSONValue, progressToken: JSONValue?) async
         guard info.isValid, let manifest = info.manifest else { throw ToolFailure(message: "Fix these first: " + info.problems.joined(separator: " ")) }
         guard let window = args["window"]?.string ?? manifest.windows?.first?.id else { throw ToolFailure(message: "\(info.id) has no windows.") }
         guard manifest.windows?.contains(where: { $0.id == window }) == true else { throw ToolFailure(message: "\(info.id) has no window \"\(window)\".") }
-        var components = URLComponents()
-        components.scheme = "macassistant"
-        components.host = "open-window"
-        components.queryItems = [URLQueryItem(name: "extension", value: info.id), URLQueryItem(name: "window", value: window)]
-        let open = Process()
-        open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-        open.arguments = [components.string ?? ""]
-        try open.run(); open.waitUntilExit()
-        guard open.terminationStatus == 0 else { throw ToolFailure(message: "Mac Assistant could not be reached.") }
+        try openAppURL(host: "open-window", ["extension": info.id, "window": window])
         return ["requested": true, "extension": .string(info.id), "window": .string(window)]
 
     case "extension_run_tool":
-        return try await extensions.runTool(extension: args["id"]?.string ?? "", tool: args["tool"]?.string ?? "", input: args["input"] ?? [:])
+        return try await Making.runExtension(args["id"]?.string ?? "", args["tool"]?.string ?? "", args["input"] ?? [:])
 
     case "automation_run":
-        let runs = try await extensions.runAutomation(extension: args["id"]?.string ?? "", automation: args["automation"]?.string ?? "", input: args["input"] ?? [:])
-        let results: [JSONValue] = runs.map { run in
-            var o: [String: JSONValue] = ["steps": .object(run.steps)]
-            if let item = run.item { o["item"] = .string(item) }
-            if let error = run.error { o["error"] = .string(error) }
-            return .object(o)
-        }
-        return ["passes": .number(Double(runs.count)), "failed": .number(Double(runs.filter { $0.error != nil }.count)), "results": .array(results)]
+        return try await Making.runPipeline(args["id"]?.string ?? "", args["automation"]?.string ?? "", args["input"] ?? [:])
 
     case "extension_history":
         let entries = try extensions.history(id: args["id"]?.string ?? "", limit: args["limit"]?.int ?? 20)
@@ -454,20 +440,8 @@ func runTool(_ name: String, _ args: JSONValue, progressToken: JSONValue?) async
         try extensions.revert(id: args["id"]?.string ?? "", to: args["version"]?.string ?? "")
         return ["reverted": true]
 
-    case "memory_remember":
-        guard let text = args["text"]?.string, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolFailure(message: "Missing text.") }
-        let note = try memory.remember(text, tags: args["tags"]?.array?.compactMap(\.string) ?? [],
-                                       origin: args["origin"]?.string ?? "assistant")
-        return ["saved": true, "id": .string(note.id), "origin": .string(note.origin)]
-
-    case "memory_recall":
-        return .array(memory.search(args["query"]?.string ?? "", limit: args["limit"]?.int ?? 10).map {
-            ["id": .string($0.id), "text": .string($0.text), "tags": .array($0.tags.map { .string($0) }),
-             "origin": .string($0.origin), "saved": .string(iso($0.created))]
-        })
-
     case "memory_forget":
-        return ["forgotten": .bool(try memory.forget(id: args["id"]?.string ?? ""))]
+        return ["forgotten": .bool(try memory.forget(id: (args["id"]?.string ?? "").replacingOccurrences(of: "note:", with: "")))]
 
     case "routine_create":
         guard let title = args["title"]?.string, let prompt = args["prompt"]?.string else { throw ToolFailure(message: "Missing title or prompt.") }
@@ -498,18 +472,13 @@ func runTool(_ name: String, _ args: JSONValue, progressToken: JSONValue?) async
     case "routine_cancel":
         return ["cancelled": .bool(try routines.remove(id: args["id"]?.string ?? ""))]
 
+    case "confirm_with_user":
+        // The question itself is the app's approval card. A call that gets here was allowed.
+        return ["approved": true, "action": .string(args["action"]?.string ?? "")]
+
     case "notify_user", "speak":
-        var components = URLComponents()
-        components.scheme = "macassistant"
-        components.host = name == "speak" ? "speak" : "notify"
-        components.queryItems = name == "speak"
-            ? [URLQueryItem(name: "text", value: args["text"]?.string ?? "")]
-            : [URLQueryItem(name: "title", value: args["title"]?.string ?? "Mac Assistant"), URLQueryItem(name: "body", value: args["body"]?.string ?? "")]
-        let open = Process()
-        open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-        open.arguments = ["-g", components.string ?? ""]
-        try open.run(); open.waitUntilExit()
-        guard open.terminationStatus == 0 else { throw ToolFailure(message: "Mac Assistant could not be reached.") }
+        if name == "speak" { try openAppURL(host: "speak", ["text": args["text"]?.string ?? ""]) }
+        else { try openAppURL(host: "notify", ["title": args["title"]?.string ?? "Mac Assistant", "body": args["body"]?.string ?? ""]) }
         return ["sent": true]
 
     case "config_get":
@@ -522,18 +491,26 @@ func runTool(_ name: String, _ args: JSONValue, progressToken: JSONValue?) async
         return ["saved": true, "key": .string(key), "value": config.get(key) ?? .null]
 
     case "present":
+        var html = args["html"]?.string ?? ""
+        if html.isEmpty, let path = args["path"]?.string { html = (try? String(contentsOfFile: (path as NSString).expandingTildeInPath, encoding: .utf8)) ?? "" }
+        let seconds = args["seconds"]?.int ?? 0
+        let keep = args["keep"]?.bool ?? (seconds == 0)
         let scene = try StageStore().save(
-            title: args["title"]?.string ?? "Mac Assistant", html: args["html"]?.string ?? "",
+            title: args["title"]?.string ?? "Mac Assistant", html: html,
             width: args["width"]?.int ?? 420, height: args["height"]?.int ?? 300,
             placement: StageScene.Placement(rawValue: args["placement"]?.string ?? "") ?? .center,
-            seconds: args["seconds"]?.int ?? 0, sound: args["sound"]?.string, narration: args["narration"]?.string,
+            seconds: seconds, sound: args["sound"]?.string, narration: args["narration"]?.string,
             haptic: args["haptic"]?.bool ?? true)
-        let open = Process()
-        open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-        open.arguments = ["-g", "macassistant://present?id=\(scene.id)"]
-        try open.run(); open.waitUntilExit()
-        guard open.terminationStatus == 0 else { throw ToolFailure(message: "Mac Assistant could not be reached.") }
-        return ["shown": true, "id": .string(scene.id)]
+        // What is worth showing is worth finding again, unless it was only a passing card.
+        let material = !keep ? nil : Log.attempt(.storage, "Keep what was shown") {
+            try Making.materials?.keep(page: html, title: scene.title, width: scene.width, height: scene.height, summary: args["summary"]?.string ?? "")
+        } ?? nil
+        var items = ["id": scene.id]
+        if let material { items["material"] = material.id }
+        try openAppURL(host: "present", items)
+        guard let material else { return ["shown": true, "id": .string(scene.id), "kept": false] }
+        return ["shown": true, "material_id": .string(material.id), "version": .number(Double(material.version)), "path": .string(material.file.path),
+                "note": "Kept in Materials. To correct it use material_update, not present again."]
 
     case "sync_status":
         return ["status": .string(StateSync().status()), "remote": .string(config.string("sync.remote")), "auto": .bool(config.bool("sync.auto"))]
@@ -628,34 +605,58 @@ func selfUpdate(_ args: JSONValue) async throws -> JSONValue {
 
 // MARK: Protocol loop
 
-while let line = readLine(strippingNewline: true) {
+/// Tools that can take long. They run side by side, so a transcription of an hour does not hold up a question about a window.
+/// The others keep their order, because one may depend on what the one before wrote.
+let slowTools: Set<String> = ["agent_ask", "extension_run_tool", "automation_run", "setup_check", "self_update", "tool_create", "tool_test", "material_export"]
+func isSlow(_ name: String) -> Bool { slowTools.contains(name) || name.hasPrefix("my_") || tools.contains { $0["name"]?.string == name } }
+
+let lines = AsyncStream<String> { continuation in
+    Thread.detachNewThread {
+        while let line = readLine(strippingNewline: true) { continuation.yield(line) }
+        continuation.finish()
+    }
+}
+var running: [String: Task<Void, Never>] = [:]
+var previous: Task<Void, Never>?
+
+for await line in lines {
     guard !line.isEmpty, let message = try? JSONDecoder().decode(JSONValue.self, from: Data(line.utf8)) else { continue }
     guard let method = message["method"]?.string else { continue }
     let id = message["id"]
     let params = message["params"] ?? .null
 
-    func reply(_ result: JSONValue) { if let id { send(["jsonrpc": "2.0", "id": id, "result": result]) } }
+    @Sendable func reply(_ result: JSONValue) { if let id { send(["jsonrpc": "2.0", "id": id, "result": result]) } }
     func fail(_ code: Int, _ text: String) { if let id { send(["jsonrpc": "2.0", "id": id, "error": ["code": .number(Double(code)), "message": .string(text)]]) } }
 
     switch method {
     case "initialize":
         reply(["protocolVersion": params["protocolVersion"] ?? "2024-11-05",
-               "capabilities": ["tools": [:]],
+               "capabilities": ["tools": ["listChanged": true]],
                "serverInfo": ["name": "mac-assistant", "version": .string(version)]])
     case "ping":
         reply([:])
     case "tools/list":
-        reply(["tools": .array(tools + extensionTools + liveViewTools + perceptionTools + companionTools)])
+        reply(["tools": .array(tools + extensionTools + liveViewTools + perceptionTools + companionTools + Making.tools + Making.madeNow())])
+    case "notifications/cancelled":
+        if let request = params["requestId"] { running[request.serialized()]?.cancel() }
     case "tools/call":
         let name = params["name"]?.string ?? ""
-        do {
-            let result = try await runTool(name, params["arguments"] ?? [:], progressToken: params["_meta"]?["progressToken"])
-            reply(["content": [["type": "text", "text": .string(result.serialized(pretty: true))]], "isError": false])
-        } catch {
-            let text = (error as? ToolFailure)?.message ?? error.localizedDescription
-            reply(["content": [["type": "text", "text": .string(text)]], "isError": true])
+        let before = isSlow(name) ? nil : previous
+        let task = Task.detached {
+            await before?.value
+            do {
+                let result = try await runTool(name, params["arguments"] ?? [:], progressToken: params["_meta"]?["progressToken"])
+                reply(["content": [["type": "text", "text": .string(result.serialized(pretty: true))]], "isError": false])
+            } catch {
+                let text = (error as? ToolFailure)?.message ?? error.localizedDescription
+                reply(["content": [["type": "text", "text": .string(text)]], "isError": true])
+            }
         }
+        if !isSlow(name) { previous = task }
+        if let id { running[id.serialized()] = task }
     default:
         if id != nil { fail(-32601, "Method not found: \(method)") }
     }
 }
+// The client closed the connection. Finish what it already asked for.
+for task in running.values { await task.value }

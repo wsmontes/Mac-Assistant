@@ -81,13 +81,13 @@ public actor ACPConnection {
         guard !closed else { return }
         closed = true
         if process.isRunning { process.terminate() }
-        failAll(ACPError(message: "The assistant was stopped."))
+        failAll(ACPError(message: String(localized: "The assistant was stopped.")))
     }
 
     // MARK: Sending
 
     public func request(_ method: String, _ params: JSONValue = [:]) async throws -> JSONValue {
-        guard !closed else { throw ACPError(message: "The assistant is not running.") }
+        guard !closed else { throw ACPError(message: String(localized: "The assistant is not running.")) }
         let id = nextID
         nextID += 1
         return try await withCheckedThrowingContinuation { continuation in

@@ -72,6 +72,8 @@ public struct TrailTurn: Identifiable, Codable, Equatable, Sendable {
     public var cost: Double?
     public var contextUsed: Int?
     public var contextSize: Int?
+    /// Ids of what was made or changed in this turn, shown as cards under the answer.
+    public var materials: [String]?
 
     public func children(of parent: String?) -> [TrailNode] {
         nodes.filter { $0.parent == parent }
@@ -129,11 +131,11 @@ public struct TrailTurn: Identifiable, Codable, Equatable, Sendable {
         if isRunning {
             if let step = steps.last(where: { $0.state == .running }) { return step.title }
             if let item = items.first(where: { $0.state == .running }) { return item.title }
-            return "Thinking…"
+            return String(localized: "Thinking…")
         }
         switch outcome {
-        case .cancelled: return "Stopped"
-        case .failed: return failure ?? "Something went wrong"
+        case .cancelled: return String(localized: "Stopped")
+        case .failed: return failure ?? String(localized: "Something went wrong")
         default: return TrailText.firstSentence(answer, limit: 140)
         }
     }

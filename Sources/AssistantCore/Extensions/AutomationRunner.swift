@@ -10,6 +10,7 @@ public struct AutomationRun: Sendable {
 extension ExtensionStore {
     /// Runs an automation. Without `batch` it makes one pass; with it, one pass per file under the folder, subfolders included.
     public func runAutomation(extension id: String, automation name: String, input: JSONValue,
+                              app: (@Sendable (String, JSONValue) async throws -> JSONValue)? = nil,
                               progress: (@Sendable (Int, Int) -> Void)? = nil) async throws -> [AutomationRun] {
         let info = try self.info(id: id)
         guard let manifest = info.manifest else { throw ExtensionError.invalid("\(id) has problems: \(info.problems.joined(separator: " "))") }
@@ -41,7 +42,11 @@ extension ExtensionStore {
                     let (targetID, tool) = step.tool.contains("/")
                         ? (String(step.tool.split(separator: "/", maxSplits: 1)[0]), String(step.tool.split(separator: "/", maxSplits: 1)[1]))
                         : (id, step.tool)
-                    let output = try await runTool(extension: targetID, tool: tool, input: stepInput)
+                    let output: JSONValue
+                    if targetID == "app" {
+                        guard let app, Self.appTools.contains(tool) else { throw ExtensionError.invalid("app/\(tool) cannot be used here.") }
+                        output = try await app(tool, stepInput)
+                    } else { output = try await runTool(extension: targetID, tool: tool, input: stepInput) }
                     run.steps[step.id] = output
                     var steps = context["steps"]?.object ?? [:]
                     steps[step.id] = output

@@ -58,8 +58,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             _ = AppModel.extensions
             SpotlightIndex.start()
             AppModel.companion.start()
-            QuickPanelController.shared.isEnabled = UserDefaults.standard.object(forKey: DefaultsKey.quickPanel) as? Bool ?? true
+            TelegramBridge.shared.resume()
+            QuickPanelController.shared.applySettings()
+            UpdateChecker.shared.start()
         }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        MainActor.assumeIsolated { AppModel.history.flush() }
     }
 
     /// Files opened from Finder ("Open With", drop on the app icon) go straight to the queue.
@@ -104,13 +110,13 @@ private struct MenuBarIcon: View {
     let navigation: Navigation
     @Environment(\.openWindow) private var openWindow
 
-    private var needsYou: Bool { agent.entries.contains { $0.kind == .permission && $0.resolution == .pending } }
-    private var busy: Bool { agent.isBusy || isWorking }
+    private var needsYou: Bool { !agent.pendingApprovals.isEmpty || AppModel.companion.tasks.tasks.contains { !$0.session.pendingApprovals.isEmpty } }
+    private var busy: Bool { isWorking || AppModel.companion.runningCount > 0 }
 
     var body: some View {
         Image(systemName: needsYou ? "exclamationmark.bubble.fill" : (AppModel.companion.voice.isListening ? "sparkle.magnifyingglass" : "sparkle"))
             .symbolEffect(.pulse, isActive: busy && !needsYou)
-            .accessibilityLabel(needsYou ? "Mac Assistant, waiting for your approval" : "Mac Assistant")
+            .accessibilityLabel(needsYou ? String(localized: "Mac Assistant, waiting for your approval") : "Mac Assistant")
             .task {
                 // The first time the app runs, walk through the permissions instead of letting macOS ask at random moments.
                 if ProcessInfo.processInfo.environment["ASSISTANT_PREVIEW_TRAIL"] != nil {

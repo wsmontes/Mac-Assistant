@@ -10,6 +10,7 @@ enum DefaultsKey {
     static let showInDock = "showInDock"
     static let notify = "notifyWhenFinished"
     static let quickPanel = "quickPanelEnabled"
+    static let quickShortcut = "quickPanelShortcut"
     static let agentMode = "agentMode"
     static let agentInstructions = "agentInstructions"
     static let agentFolder = "agentWorkFolder"
@@ -47,9 +48,14 @@ extension TranscriptionSettings {
 
 enum SidebarItem: Hashable {
     case assistant
+    case materials
+    case material(String)
+    case apps
+    case monitors
     case memory
     case routines
     case activity
+    case history
     case task(Int)
     case installed(String)
     case job(UUID)
@@ -72,7 +78,10 @@ enum AppModel {
     static let queue: JobQueue = {
         _ = migrated
         let queue = JobQueue(settingsProvider: TranscriptionSettings.fromDefaults)
+        queue.restore(history.store?.transcripts() ?? [])
+        queue.onJobRemoved = { history.deleteTranscript($0.id) }
         queue.onJobFinished = {
+            if let transcript = $0.saved { history.save(transcript) }
             Notifier.jobFinished(title: $0.title, state: $0.state, id: $0.id, segments: $0.segments, seconds: $0.elapsed, engine: $0.engineName)
         }
         return queue
@@ -88,6 +97,8 @@ enum AppModel {
         return library
     }()
 
+    static let history: HistoryKeeper = { _ = migrated; return HistoryKeeper() }()
+    static let usage = UsageLog()
     static let navigation = Navigation()
     static let composer = Composer()
     static let activity = ActivityLog()
@@ -99,12 +110,26 @@ enum AppModel {
         navigation.windowRequest += 1
     }
 
-    /// Opens what a notification points at: "assistant", "job:<id>" or "conversation:<id>".
+    /// Shows a conversation from the history in the chat, ready to go on.
+    static func openConversation(_ id: UUID) {
+        if id != agent.conversationID {
+            guard !agent.isBusy, let saved = history.store?.conversation(id) else { show(.history); return }
+            agent.restore(saved)
+        }
+        show(.assistant)
+    }
+
+    /// Opens what a notification points at: "assistant", "routines", "job:<id>", "conversation:<id>" or "history:<id>".
     static func open(item: String) {
         let parts = item.split(separator: ":", maxSplits: 1).map(String.init)
         switch parts.first {
         case "job": if parts.count == 2, let id = UUID(uuidString: parts[1]) { show(.job(id)) }
         case "conversation": if parts.count == 2, let id = UUID(uuidString: parts[1]) { show(.conversation(id)) }
+        case "history": if parts.count == 2, let id = UUID(uuidString: parts[1]) { openConversation(id) }
+        case "routines": show(.routines)
+        case "monitors": show(.monitors)
+        case "material": if parts.count == 2 { show(.material(parts[1])) }
+        case "task": if parts.count == 2, let number = Int(parts[1]) { show(.task(number)) }
         default: show(.assistant)
         }
     }
@@ -131,15 +156,18 @@ enum AppModel {
         case "open-window":
             guard let id = value("extension") else { return }
             if let problem = extensions.openWindow(extensionID: id, windowID: value("window")) {
-                Notifier.post(id: UUID(), heading: "Could not open the window", body: problem)
+                Notifier.post(id: UUID(), heading: String(localized: "Could not open the window"), body: problem)
             }
         case "show":
             navigation.windowRequest += 1
         case "ask":
             // Lets Shortcuts, scripts and other apps put a question to the assistant: macassistant://ask?q=...&send=1
-            composer.text = value("q") ?? ""
+            // Any web page can open such a link, so it only fills in the question. Sending it is the user's, unless they chose otherwise.
+            guard let question = value("q")?.trimmingCharacters(in: .whitespacesAndNewlines), !question.isEmpty else { QuickPanelController.shared.show(); return }
+            let send = value("send") == "1" && companion.config.bool("links.autoSend") && composer.text.isEmpty && composer.attachments.isEmpty
+            composer.text = composer.text.isEmpty ? question : composer.text + "\n" + question
             QuickPanelController.shared.show()
-            if value("send") == "1" { composer.send(to: agent) }
+            if send { composer.send(to: agent) }
         case "quick":
             QuickPanelController.shared.toggle()
         case "diagnose":
@@ -202,6 +230,8 @@ enum AppModel {
             Task { if await Notifier.authorization() != .authorized { QuickPanelController.shared.show(focus: false) } }
         }
         session.onPermissionResolved = { entry in Notifier.remove([entry.id.uuidString]) }
+        session.onSave = { history.save($0) }
+        session.onSpend = { usage.addSpend($0) }
         if let folder = ProcessInfo.processInfo.environment["ASSISTANT_PREVIEW_TRAIL"] { previewTrail(in: folder, on: session) }
         session.onActivity = { event in
             activity.append(event)
@@ -242,8 +272,8 @@ enum FilePicker {
         panel.allowsMultipleSelection = true
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
-        panel.message = "Choose audio, video, a WhatsApp export (.zip) or a folder"
-        panel.prompt = "Add"
+        panel.message = String(localized: "Choose audio, video, a WhatsApp export (.zip) or a folder")
+        panel.prompt = String(localized: "Add")
         return panel.runModal() == .OK ? panel.urls : []
     }
 }

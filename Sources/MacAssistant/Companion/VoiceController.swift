@@ -277,7 +277,7 @@ final class VoiceController {
                 } catch {
                     if Task.isCancelled || generation != self.transcriptionGeneration || self.state == .off { return }
                     Self.debug("lang=\(language ?? "nil") ERROR \(error.localizedDescription.prefix(200))")
-                    failure = error.localizedDescription.split(separator: "\n").first.map(String.init) ?? "Transcription failed."
+                    failure = error.localizedDescription.split(separator: "\n").first.map(String.init) ?? String(localized: "Transcription failed.")
                 }
             }
             guard !Task.isCancelled, generation == self.transcriptionGeneration, self.state != .off else { return }
@@ -455,9 +455,14 @@ actor LocalTranscriber {
         }
         if UserDefaults.standard.bool(forKey: "voiceDebug") { Self.keepForDebugging(url) }
         try Task.checkCancellation()
+        return try await transcribe(file: url, language: language, hints: hints)
+    }
+
+    func transcribe(file url: URL, language: String?, hints: [String] = []) async throws -> String {
+        try Task.checkCancellation()
         var settings = await MainActor.run { TranscriptionSettings.fromDefaults() }
         if settings.engine == .api { settings.engine = EngineID.apple.isAvailable ? .apple : .whisper }
-        if let language { settings.language = language }
+        if let language { settings.language = language == "auto" && settings.engine == .apple ? "pt-BR" : language }
         let segments: [Segment]
         if settings.engine == .apple {
             segments = try await AppleSpeechTranscriber().transcribe(fileURL: url, language: settings.languageCode, contextualStrings: hints)

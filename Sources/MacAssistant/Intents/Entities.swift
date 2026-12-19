@@ -19,7 +19,7 @@ struct MyAppEntity: AppEntity, IndexedEntity {
     init(_ info: ExtensionInfo) {
         id = info.id
         name = info.displayName
-        summary = info.manifest?.description ?? "An app made by Mac Assistant"
+        summary = info.manifest?.description ?? String(localized: "An app made by Mac Assistant")
         symbol = info.manifest?.icon ?? "square.grid.2x2"
     }
 

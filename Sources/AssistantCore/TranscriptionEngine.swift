@@ -35,9 +35,9 @@ public enum EngineID: String, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
     public var displayName: String {
         switch self {
-        case .apple: "Apple (built-in)"
-        case .whisper: "Whisper (on this Mac)"
-        case .api: "Cloud API"
+        case .apple: String(localized: "Apple (built-in)")
+        case .whisper: String(localized: "Whisper (on this Mac)")
+        case .api: String(localized: "Cloud API")
         }
     }
     public var isAvailable: Bool {

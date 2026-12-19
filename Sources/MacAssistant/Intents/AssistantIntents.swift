@@ -37,7 +37,7 @@ struct AskAssistantIntent: AppIntent {
         if !urls.isEmpty { prompt += "\n\nAttached:\n" + urls.map { "- \($0.path)" }.joined(separator: "\n") }
         AppModel.lastSend = Date()
         let answer = await AppModel.agent.askAndWait(prompt)
-        let text = answer.isEmpty ? "I have nothing to add." : answer
+        let text = answer.isEmpty ? String(localized: "I have nothing to add.") : answer
         return .result(value: text, dialog: IntentDialog(stringLiteral: String(text.prefix(700))))
     }
 }
@@ -65,7 +65,7 @@ struct TranscribeFilesIntent: AppIntent {
             parts.append(urls.count > 1 ? "\(url.lastPathComponent)\n\(text)" : text)
         }
         let result = parts.joined(separator: "\n\n")
-        return .result(value: result, dialog: IntentDialog(stringLiteral: result.isEmpty ? "I could not hear any speech." : String(result.prefix(700))))
+        return .result(value: result, dialog: IntentDialog(stringLiteral: result.isEmpty ? String(localized: "I could not hear any speech.") : String(result.prefix(700))))
     }
 }
 
@@ -94,9 +94,9 @@ struct CatchMeUpIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         let events = AppModel.activity.recent(limit: 60, since: Date().addingTimeInterval(-86_400))
-        guard !events.isEmpty else { return .result(value: "Nothing yet.", dialog: "Nothing yet. I haven’t done anything in the last day.") }
+        guard !events.isEmpty else { return .result(value: String(localized: "Nothing yet."), dialog: "Nothing yet. I haven’t done anything in the last day.") }
         let lines = events.reversed().map { "\($0.time.formatted(date: .omitted, time: .shortened)) \($0.kind.rawValue): \(friendlyStep($0.text))\($0.ok ? "" : " (did not succeed)")" }
-        let summary = await Notifier.narrator().catchUp(events: lines, fallback: "\(events.count) things in the last day.")
+        let summary = await Notifier.narrator().catchUp(events: lines, fallback: String(localized: "\(events.count) things in the last day."))
         return .result(value: summary, dialog: IntentDialog(stringLiteral: summary))
     }
 }

@@ -156,8 +156,12 @@ struct TaskBubble: View {
                 Group {
                     if task.isRunning || task.isQueued {
                         Button { task.stop() } label: { Image(systemName: "stop.circle.fill").font(.system(size: 16)).foregroundStyle(.tertiary) }
-                            .help(task.isQueued ? "Remove from the queue" : "Stop this task")
+                            .help(task.isQueued ? String(localized: "Remove from the queue") : String(localized: "Stop this task"))
                     } else {
+                        if task.canContinue {
+                            Button { AppModel.companion.tasks.resume(task) } label: { Image(systemName: "play.circle.fill").font(.system(size: 16)).foregroundStyle(.tint) }
+                                .help("Continue this task")
+                        }
                         Button { task.dismissed = true } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 16)).foregroundStyle(.tertiary) }
                             .help("Dismiss")
                     }
@@ -248,17 +252,21 @@ struct ApprovalRow: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(entry.text)
                 .font(.system(size: 12, weight: .medium, design: .rounded))
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(6).fixedSize(horizontal: false, vertical: true)
+            if let reason = entry.status {
+                Text(reason).font(.caption).foregroundStyle(risky ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary)).fixedSize(horizontal: false, vertical: true)
+            }
             HStack(spacing: 8) {
-                if !risky {
-                    Button("Allow") { AppModel.respond(toPermission: entry.id, allow: true) }
-                        .buttonStyle(.borderedProminent)
+                if risky {
+                    Button("Allow") { AppModel.respond(toPermission: entry.id, allow: true) }.buttonStyle(.bordered)
+                } else {
+                    Button("Allow") { AppModel.respond(toPermission: entry.id, allow: true) }.buttonStyle(.borderedProminent)
                 }
                 Button("Deny") { AppModel.respond(toPermission: entry.id, allow: false) }
                     .buttonStyle(.bordered)
-                if risky { Text("Risky: approve in the app").font(.caption).foregroundStyle(.orange) }
             }
             .controlSize(.small)
+            StopAskingButton(entry: entry)
         }
         .padding(10)
         .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))

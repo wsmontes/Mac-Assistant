@@ -142,6 +142,21 @@ final class ExtensionWindowController: NSObject, NSWindowDelegate, WKNavigationD
         webView.load(URLRequest(url: entryURL))
     }
 
+    /// A picture for the list of apps, once the window has had time to draw itself.
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            await self?.takePicture()
+        }
+    }
+
+    private func takePicture() async {
+        guard window.isVisible else { return }
+        let config = WKSnapshotConfiguration()
+        config.snapshotWidth = 640
+        if let image = try? await webView.takeSnapshot(configuration: config) { AppPictures.shared.keep(image, for: extensionID) }
+    }
+
     func windowWillClose(_ notification: Notification) {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "assistant", contentWorld: .page)
         webView.navigationDelegate = nil

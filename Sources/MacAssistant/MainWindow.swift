@@ -9,47 +9,65 @@ struct MainWindow: View {
     @Environment(ExtensionHost.self) private var extensions
     @Environment(Composer.self) private var composer
 
+    @State private var confirmingClear = false
     private let taskCenter = AppModel.companion.tasks
 
     private var pendingApprovals: Int { agent.entries.filter { $0.kind == .permission && $0.resolution == .pending }.count }
 
+    /// A page inside a section keeps its section marked in the list.
+    private var listed: Binding<SidebarItem?> {
+        Binding(get: {
+            switch navigation.selection {
+            case .material: .materials
+            case .installed: .apps
+            default: navigation.selection
+            }
+        }, set: { navigation.selection = $0 })
+    }
+
     var body: some View {
-        @Bindable var navigation = navigation
         NavigationSplitView {
-            List(selection: $navigation.selection) {
+            List(selection: listed) {
                 Label("Assistant", systemImage: "sparkle")
                     .badge(pendingApprovals)
                     .tag(SidebarItem.assistant)
                     .padding(.vertical, 2)
+                Label("Materials", systemImage: "square.stack.3d.up").tag(SidebarItem.materials).padding(.vertical, 2)
+                Label("Apps", systemImage: "square.grid.2x2").tag(SidebarItem.apps).padding(.vertical, 2)
 
                 if !taskCenter.tasks.isEmpty {
-                    Section("Tasks") {
-                        Label("Voice", systemImage: "waveform").tag(SidebarItem.task(0)).padding(.vertical, 2)
+                    Section {
+                        if !taskCenter.conductor.entries.isEmpty { Label("Voice", systemImage: "waveform").tag(SidebarItem.task(0)).padding(.vertical, 2) }
                         ForEach(taskCenter.tasks.reversed()) { task in
                             TaskRow(task: task)
                                 .tag(SidebarItem.task(task.number))
-                                .contextMenu { if task.isRunning { Button("Stop") { task.stoppedByUser = true; task.session.cancel() } } }
-                        }
-                    }
-                }
-
-                if !extensions.extensions.isEmpty {
-                    Section("Apps") {
-                        ForEach(extensions.extensions) { info in
-                            ExtensionRow(info: info)
-                                .tag(SidebarItem.installed(info.id))
                                 .contextMenu {
-                                    if info.isValid { Button("Open Window") { extensions.openWindow(extensionID: info.id) } }
-                                    Button("Show in Finder") { extensions.revealInFinder(info) }
+                                    if task.isActive { Button("Stop") { task.stop() } }
+                                    else {
+                                        if task.canContinue { Button("Continue") { taskCenter.resume(task) } }
+                                        Button("Remove from List") { leave(task); taskCenter.remove(task) }
+                                    }
                                 }
+                        }
+                    } header: {
+                        HStack {
+                            Text("Tasks")
+                            Spacer()
+                            if taskCenter.tasks.contains(where: { !$0.isActive && !$0.canContinue }) {
+                                Button("Clear") { taskCenter.tasks.filter { !$0.isActive && !$0.canContinue }.forEach(leave); taskCenter.removeFinished() }
+                                    .buttonStyle(.borderless).font(.caption).help("Take finished tasks off the list. Their conversations stay in the history.")
+                                    .padding(.trailing, 8)
+                            }
                         }
                     }
                 }
 
                 Section("Mind") {
+                    Label("History", systemImage: "clock.arrow.circlepath").tag(SidebarItem.history).padding(.vertical, 2)
                     Label("Memory", systemImage: "brain").tag(SidebarItem.memory).padding(.vertical, 2)
                     Label("Routines", systemImage: "clock").tag(SidebarItem.routines).padding(.vertical, 2)
                     Label("Activity", systemImage: "list.bullet.rectangle").tag(SidebarItem.activity).padding(.vertical, 2)
+                    Label("Monitors", systemImage: "waveform.path.ecg").badge(Mind.shared.findings.filter { $0.severity != .note }.count).tag(SidebarItem.monitors).padding(.vertical, 2)
                 }
 
                 if !library.conversations.isEmpty || !queue.jobs.isEmpty {
@@ -73,6 +91,9 @@ struct MainWindow: View {
             .navigationSplitViewColumnWidth(min: 210, ideal: 240, max: 320)
         } detail: {
             detail
+                .toolbar {
+                    if let back { ToolbarItem(placement: .navigation) { Button { navigation.selection = back } label: { Label("Back", systemImage: "chevron.left") }.help("Back to the list") } }
+                }
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -81,13 +102,17 @@ struct MainWindow: View {
                 }
                 .help("Attach files or a folder to your next message")
             }
-            if queue.jobs.contains(where: { $0.state != .queued && $0.state != .running }) {
+            // Transcripts are kept between launches, so this deletes them: only where they are shown, and never in one click.
+            if case .job = navigation.selection, queue.jobs.contains(where: { $0.state != .queued && $0.state != .running }) {
                 ToolbarItem {
-                    Button { queue.clearFinished() } label: { Label("Clear Finished", systemImage: "trash") }
+                    Button { confirmingClear = true } label: { Label("Clear Finished", systemImage: "trash") }
                         .help("Remove finished transcriptions from the Library")
                 }
             }
         }
+        .confirmationDialog("Delete every finished transcription?", isPresented: $confirmingClear) {
+            Button("Delete All", role: .destructive) { queue.clearFinished(); navigation.selection = .assistant }
+        } message: { Text("This cannot be undone.") }
         .frame(minWidth: 780, minHeight: 500)
         .dropDestination(for: URL.self) { urls, _ in
             composer.attach(urls)
@@ -96,20 +121,41 @@ struct MainWindow: View {
         }
     }
 
+    private var back: SidebarItem? {
+        switch navigation.selection {
+        case .material: .materials
+        case .installed: .apps
+        default: nil
+        }
+    }
+
+    /// Before a task goes away: do not stay on its page.
+    private func leave(_ task: VoiceTask) { if navigation.selection == .task(task.number) { navigation.selection = .assistant } }
+
     @ViewBuilder
     private var detail: some View {
         switch navigation.selection ?? .assistant {
         case .assistant:
             AssistantView()
+        case .materials:
+            MaterialsView()
+        case .material(let id):
+            MaterialPage(id: id).id(id)
+        case .apps:
+            AppsView()
+        case .monitors:
+            MonitorsView()
         case .memory:
             MemoryView()
         case .routines:
             RoutinesView()
         case .activity:
             ActivityView()
+        case .history:
+            HistoryView()
         case .task(let number):
             if number == 0 { AssistantView().environment(taskCenter.conductor) }
-            else if let task = taskCenter.task(number) { AssistantView().environment(task.session) } else { AssistantView() }
+            else if let task = taskCenter.task(number) { AssistantView(task: task).environment(task.session).id(number) } else { AssistantView() }
         case .installed(let id):
             if let info = extensions.extensions.first(where: { $0.id == id }) { ExtensionDetailView(info: info) } else { AssistantView() }
         case .conversation(let id):
@@ -147,10 +193,10 @@ struct ConversationRow: View {
 
     private var subtitle: String {
         switch job.state {
-        case .queued: "Waiting"
-        case .loading: "Reading export…"
-        case .transcribing(let done, let total): "Transcribing \(done + 1) of \(total)"
-        case .ready: "\(job.chat?.messages.count ?? 0) messages"
+        case .queued: String(localized: "Waiting")
+        case .loading: String(localized: "Reading export…")
+        case .transcribing(let done, let total): String(localized: "Transcribing \(done + 1) of \(total)")
+        case .ready: String(localized: "\(job.chat?.messages.count ?? 0) messages")
         case .failed(let message): message
         }
     }
@@ -244,11 +290,11 @@ struct ExtensionRow: View {
     }
 
     private var subtitle: String {
-        guard let m = info.manifest else { return "Needs fixes" }
+        guard let m = info.manifest else { return String(localized: "Needs fixes") }
         var parts: [String] = []
-        if let w = m.windows?.count, w > 0 { parts.append(w == 1 ? "1 window" : "\(w) windows") }
-        if let t = m.tools?.count, t > 0 { parts.append(t == 1 ? "1 tool" : "\(t) tools") }
-        return parts.isEmpty ? "Extension" : parts.joined(separator: " · ")
+        if let w = m.windows?.count, w > 0 { parts.append(w == 1 ? String(localized: "1 window") : String(localized: "\(w) windows")) }
+        if let t = m.tools?.count, t > 0 { parts.append(t == 1 ? String(localized: "1 tool") : String(localized: "\(t) tools")) }
+        return parts.isEmpty ? String(localized: "Extension") : parts.joined(separator: " · ")
     }
 }
 
@@ -257,21 +303,53 @@ struct ExtensionRow: View {
 struct TaskRow: View {
     let task: VoiceTask
 
+    private var symbol: String? {
+        switch task.state {
+        case "finished": "checkmark"
+        case "failed": "exclamationmark"
+        case "interrupted", "stopped": "pause.fill"
+        case "waiting_for_approval": "hand.raised.fill"
+        case "queued": "clock"
+        default: nil
+        }
+    }
+
     var body: some View {
         HStack(spacing: 10) {
             ZStack {
                 Circle().stroke(.quaternary, lineWidth: 2)
-                if task.isRunning { ProgressView().controlSize(.small) }
+                if let symbol { Image(systemName: symbol).font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary) }
+                else if task.isRunning { ProgressView().controlSize(.small) }
                 else { Text("\(task.number)").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
             }
             .frame(width: 20, height: 20)
             VStack(alignment: .leading, spacing: 1) {
                 Text(task.title).lineLimit(1)
-                Text(task.isRunning ? task.session.activity : "Finished").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(task.line).font(.caption).foregroundStyle(["failed", "waiting_for_approval"].contains(task.state) ? Color.orange : Color.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
+            if task.isRunning, let progress = task.session.trail.current?.hasPlan == true ? task.progress : nil {
+                Text("\(progress.done)/\(progress.total)").font(.caption.monospacedDigit()).foregroundStyle(.tertiary)
+            }
+            TaskButton(task: task)
         }
         .padding(.vertical, 2)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// The one thing to do with a task from a list: stop it while it works, go on with it when it was cut off.
+struct TaskButton: View {
+    let task: VoiceTask
+
+    var body: some View {
+        if task.isActive {
+            Button { task.stop() } label: { Image(systemName: "stop.circle") }
+                .buttonStyle(.borderless).foregroundStyle(.secondary).accessibilityLabel("Stop")
+                .help(task.isQueued ? String(localized: "Remove from the queue") : String(localized: "Stop this task"))
+        } else if task.canContinue {
+            Button { AppModel.companion.tasks.resume(task) } label: { Image(systemName: "play.circle") }
+                .buttonStyle(.borderless).foregroundStyle(.tint).accessibilityLabel("Continue").help("Continue this task")
+        }
     }
 }

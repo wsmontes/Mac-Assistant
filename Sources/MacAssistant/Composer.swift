@@ -18,15 +18,30 @@ final class Composer {
     func remove(_ url: URL) { attachments.removeAll { $0 == url } }
 
     func send(to agent: AgentSession) {
-        guard canSend else { return }
-        var prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if prompt.isEmpty { prompt = "Look at what I attached and tell me what you can do with it." }
-        if !attachments.isEmpty { prompt += "\n\nAttached:\n" + attachments.map { "- \($0.path)" }.joined(separator: "\n") }
+        guard let prompt = take() else { return }
         AppModel.lastSend = Date()
         // Sending while the assistant works redirects it, the same as saying "actually…" out loud.
         agent.send(prompt, steer: true)
+    }
+
+    /// Hands the message over as a task of its own, so the chat stays free.
+    func sendToBackground() {
+        guard let prompt = take() else { return }
+        if let problem = AppModel.companion.tasks.start(prompt) {
+            text = prompt
+            Notifier.post(id: UUID(), heading: String(localized: "The task could not start"), body: problem)
+        }
+    }
+
+    /// The message as it goes out, or nil when there is none. Leaves the field empty.
+    func take() -> String? {
+        guard canSend else { return nil }
+        var prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if prompt.isEmpty { prompt = String(localized: "Look at what I attached and tell me what you can do with it.") }
+        if !attachments.isEmpty { prompt += "\n\nAttached:\n" + attachments.map { "- \($0.path)" }.joined(separator: "\n") }
         text = ""
         attachments = []
+        return prompt
     }
 
     /// The direct route for audio, video, folders and WhatsApp exports: queue them for transcription.
@@ -90,8 +105,7 @@ struct PolicyPill: View {
         Menu {
             ForEach(ApprovalMode.allCases) { option in
                 Button {
-                    modeRaw = option.rawValue
-                    apply()
+                    AgentSettings.setMode(option)
                     if option == .guided { showRules = true }
                 } label: {
                     if option == mode { Label(option.displayName, systemImage: "checkmark") } else { Text(option.displayName) }
@@ -99,30 +113,14 @@ struct PolicyPill: View {
             }
             if mode == .guided { Divider(); Button("Rules…") { showRules = true } }
         } label: {
-            Pill(title: mode.displayName, symbol: symbol, tint: mode == .free ? .orange : .secondary)
+            Pill(title: mode.displayName, symbol: mode.symbol, tint: mode.asksNothing ? .orange : .secondary)
         }
-        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-        .help(helpText)
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        .help(mode.explanation)
         .popover(isPresented: $showRules, arrowEdge: .top) { rules }
     }
 
-    private var symbol: String {
-        switch mode {
-        case .askEach: "hand.raised"
-        case .guided: "checklist"
-        case .free: "bolt"
-        }
-    }
-
-    private var helpText: String {
-        switch mode {
-        case .askEach: "Actions that change something wait for you."
-        case .guided: "Your rules decide what it may do."
-        case .free: "Nothing asks. It is told to warn you before anything irreversible."
-        }
-    }
-
-    private func apply() { AppModel.agent.policy = AgentSettings.policy() }
+    private func apply() { AgentSettings.applyPolicy() }
 
     private var rules: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -135,10 +133,10 @@ struct PolicyPill: View {
                 Button {
                     let panel = NSOpenPanel()
                     panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.canCreateDirectories = true
-                    panel.prompt = "Work Here"
+                    panel.prompt = String(localized: "Work Here")
                     if panel.runModal() == .OK, let url = panel.url { folder = url.path; apply() }
                 } label: {
-                    Label(folder.isEmpty ? "Choose Work Folder…" : (folder as NSString).abbreviatingWithTildeInPath, systemImage: "folder")
+                    Label(folder.isEmpty ? String(localized: "Choose Work Folder…") : (folder as NSString).abbreviatingWithTildeInPath, systemImage: "folder")
                         .lineLimit(1).truncationMode(.middle)
                 }
                 if !folder.isEmpty { Button("Clear") { folder = ""; apply() }.buttonStyle(.borderless) }

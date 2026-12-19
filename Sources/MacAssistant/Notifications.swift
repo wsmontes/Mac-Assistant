@@ -23,11 +23,11 @@ enum Notifier {
     static func start() {
         guard available else { return }
         center.delegate = delegate
-        let allow = UNNotificationAction(identifier: "allow", title: "Allow", options: [])
-        let deny = UNNotificationAction(identifier: "deny", title: "Deny", options: [.destructive])
-        let review = UNNotificationAction(identifier: "open", title: "Review…", options: [.foreground])
-        let open = UNNotificationAction(identifier: "open", title: "Open", options: [.foreground])
-        let watch = UNNotificationAction(identifier: "watch", title: "Watch", options: [])
+        let allow = UNNotificationAction(identifier: "allow", title: String(localized: "Allow"), options: [])
+        let deny = UNNotificationAction(identifier: "deny", title: String(localized: "Deny"), options: [.destructive])
+        let review = UNNotificationAction(identifier: "open", title: String(localized: "Review…"), options: [.foreground])
+        let open = UNNotificationAction(identifier: "open", title: String(localized: "Open"), options: [.foreground])
+        let watch = UNNotificationAction(identifier: "watch", title: String(localized: "Watch"), options: [])
         center.setNotificationCategories([
             UNNotificationCategory(identifier: Category.approval, actions: [allow, deny, review], intentIdentifiers: [], options: []),
             UNNotificationCategory(identifier: Category.approvalRisky, actions: [deny, review], intentIdentifiers: [], options: []),
@@ -51,10 +51,10 @@ enum Notifier {
 
     static func authorizationName(_ status: UNAuthorizationStatus) -> String {
         switch status {
-        case .authorized: "allowed"
-        case .denied: "denied"
-        case .notDetermined: "not asked yet"
-        case .provisional: "provisional"
+        case .authorized: String(localized: "allowed")
+        case .denied: String(localized: "denied")
+        case .notDetermined: String(localized: "not asked yet")
+        case .provisional: String(localized: "provisional")
         case .ephemeral: "ephemeral"
         @unknown default: "unknown"
         }
@@ -74,8 +74,9 @@ enum Notifier {
     // MARK: Posting
 
     /// Shim for simple notices.
-    static func post(id: UUID, heading: String, body: String) {
-        send(id: id.uuidString, title: heading, subtitle: nil, body: body, category: nil, thread: "general", info: [:])
+    static func post(id: UUID, heading: String, body: String, open item: String? = nil) {
+        send(id: id.uuidString, title: heading, subtitle: nil, body: body, category: item == nil ? nil : Category.result, thread: "general",
+             info: item.map { ["kind": "open", "item": $0] } ?? [:])
     }
 
     private static func send(id: String, title: String, subtitle: String?, body: String, category: String?, thread: String,
@@ -108,9 +109,9 @@ enum Notifier {
         let action = friendlyStep(entry.text)
         let risky = risk == .high
         // What the notification says first is plain and fixed. The model only rewrites the body below it.
-        let fallback = "Mac Assistant wants to: \(String(action.prefix(110)))"
+        let fallback = String(localized: "Mac Assistant wants to: \(String(action.prefix(110)))")
         let id = entry.id.uuidString
-        send(id: id, title: risky ? "Risky action: your approval is needed" : "Approval needed",
+        send(id: id, title: risky ? String(localized: "Risky action: your approval is needed") : String(localized: "Approval needed"),
              subtitle: String(action.prefix(80)), body: fallback,
              category: risky ? Category.approvalRisky : Category.approval, thread: "approvals",
              info: ["kind": "approval", "entry": id, "risk": risk.rawValue])
@@ -122,7 +123,7 @@ enum Notifier {
         Task {
             let text = await narrator.approval(facts: facts, fallback: fallback)
             guard text != fallback, entry.resolution == .pending else { return }   // still waiting, and the model said something
-            send(id: id, title: risky ? "Risky action: your approval is needed" : "Approval needed",
+            send(id: id, title: risky ? String(localized: "Risky action: your approval is needed") : String(localized: "Approval needed"),
                  subtitle: String(action.prefix(80)), body: text,
                  category: risky ? Category.approvalRisky : Category.approval, thread: "approvals",
                  info: ["kind": "approval", "entry": id, "risk": risk.rawValue], sound: false)
@@ -136,12 +137,12 @@ enum Notifier {
         switch state {
         case .finished:
             let words = segments.reduce(0) { $0 + $1.text.split(separator: " ").count }
-            result(id: id, heading: "Transcription ready", fallback: title, open: "job:\(id.uuidString)", facts: [
+            result(id: id, heading: String(localized: "Transcription ready"), fallback: title, open: "job:\(id.uuidString)", facts: [
                 "task": "transcription", "file": .string(title), "words": .number(Double(words)),
                 "seconds": .number(seconds ?? 0), "engine": .string(engine),
             ])
         case .failed(let message):
-            result(id: id, heading: "Transcription failed", fallback: "\(title): \(message)", open: "job:\(id.uuidString)", facts: [
+            result(id: id, heading: String(localized: "Transcription failed"), fallback: "\(title): \(message)", open: "job:\(id.uuidString)", facts: [
                 "task": "transcription", "file": .string(title), "error": .string(message),
             ])
         default: break
@@ -152,12 +153,12 @@ enum Notifier {
     static func jobFinished(title: String, state: ConversationJob.State, id: UUID, messages: Int = 0, voiceNotes: Int = 0, failures: Int = 0) {
         switch state {
         case .ready:
-            result(id: id, heading: "Conversation ready", fallback: title, open: "conversation:\(id.uuidString)", facts: [
+            result(id: id, heading: String(localized: "Conversation ready"), fallback: title, open: "conversation:\(id.uuidString)", facts: [
                 "task": "whatsapp import", "chat": .string(title), "messages": .number(Double(messages)),
                 "voiceNotesTranscribed": .number(Double(voiceNotes)), "failedTranscriptions": .number(Double(failures)),
             ])
         case .failed(let message):
-            result(id: id, heading: "Import failed", fallback: "\(title): \(message)", open: "conversation:\(id.uuidString)", facts: [
+            result(id: id, heading: String(localized: "Import failed"), fallback: "\(title): \(message)", open: "conversation:\(id.uuidString)", facts: [
                 "task": "whatsapp import", "chat": .string(title), "error": .string(message),
             ])
         default: break
@@ -183,13 +184,13 @@ enum Notifier {
         guard seconds > 8, !NSApp.isActive else { return }
         let sentence = answer.split(whereSeparator: { ".!?\n".contains($0) }).first.map(String.init) ?? answer
         guard !sentence.isEmpty else { return }
-        send(id: UUID().uuidString, title: "Finished", subtitle: nil, body: String(sentence.prefix(140)), category: Category.result,
+        send(id: UUID().uuidString, title: String(localized: "Finished"), subtitle: nil, body: String(sentence.prefix(140)), category: Category.result,
              thread: "results", info: ["kind": "open", "item": "assistant"])
     }
 
     @MainActor
     static func liveViewAvailable(app: String, caption: String) {
-        send(id: "liveview", title: "Working in \(app)", subtitle: nil, body: caption.isEmpty ? "Watch what it is doing." : caption,
+        send(id: "liveview", title: String(localized: "Working in \(app)"), subtitle: nil, body: caption.isEmpty ? String(localized: "Watch what it is doing.") : caption,
              category: Category.liveView, thread: "liveview", info: ["kind": "watch"], sound: false)
     }
 }

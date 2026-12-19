@@ -100,7 +100,7 @@ private struct TurnHeader: View {
         .buttonStyle(.plain)
         .background(.background)
         .overlay(alignment: .bottom) { Divider().opacity(0.6) }
-        .accessibilityHint(expanded ? "Folds this part of the conversation" : "Unfolds this part of the conversation")
+        .accessibilityHint(expanded ? String(localized: "Folds this part of the conversation") : String(localized: "Unfolds this part of the conversation"))
     }
 }
 
@@ -140,14 +140,16 @@ private struct TurnBody: View {
                 TrailTree(turn: turn, detail: detail)
             }
             if let said = turn.answerNode?.detail { RichText(text: said) }
+            if let made = turn.materials { MaterialCards(ids: made) }
         }
     }
 
     private var finished: some View {
         VStack(alignment: .leading, spacing: 14) {
             if !turn.answer.isEmpty { RichText(text: turn.answer) }
-            else if turn.outcome == .cancelled { Label("Stopped", systemImage: "stop.circle").foregroundStyle(.secondary) }
+            else if turn.outcome == .cancelled { Label(String(localized: "Stopped"), systemImage: "stop.circle").foregroundStyle(.secondary) }
             else if let failure = turn.failure { Label(failure, systemImage: "exclamationmark.circle").foregroundStyle(.orange) }
+            if let made = turn.materials { MaterialCards(ids: made) }
             if !turn.traceNodes.isEmpty {
                 Button { withAnimation(.easeOut(duration: 0.18)) { showTrail.toggle() } } label: {
                     HStack(spacing: 6) {
@@ -160,7 +162,7 @@ private struct TurnBody: View {
                 .buttonStyle(.plain)
                 if showTrail {
                     TrailTree(turn: turn, detail: detail)
-                    Button(detail ? "Hide thinking and details" : "Show thinking and details") { withAnimation { detail.toggle() } }
+                    Button(detail ? String(localized: "Hide thinking and details") : String(localized: "Show thinking and details")) { withAnimation { detail.toggle() } }
                         .buttonStyle(.plain).font(.caption).foregroundStyle(.tertiary)
                 }
             }
@@ -170,12 +172,12 @@ private struct TurnBody: View {
     private var summary: String {
         var parts: [String] = []
         let count = turn.steps.count
-        if count > 0 { parts.append("\(count) step\(count == 1 ? "" : "s")") }
-        if !turn.subagents.isEmpty { parts.append("\(turn.subagents.count) subagent\(turn.subagents.count == 1 ? "" : "s")") }
+        if count > 0 { parts.append((count == 1 ? String(localized: "1 step") : String(localized: "\(count) steps"))) }
+        if !turn.subagents.isEmpty { parts.append(turn.subagents.count == 1 ? String(localized: "1 subagent") : String(localized: "\(turn.subagents.count) subagents")) }
         let failed = turn.steps.filter { $0.state == .failed }.count
-        if failed > 0 { parts.append("\(failed) failed") }
+        if failed > 0 { parts.append(String(localized: "\(failed) failed")) }
         if let cost = turn.cost, cost >= 0.005 { parts.append(String(format: "$%.2f", cost)) }
-        return parts.isEmpty ? "Details" : parts.joined(separator: " · ")
+        return parts.isEmpty ? String(localized: "Details") : parts.joined(separator: " · ")
     }
 }
 
@@ -186,11 +188,7 @@ private struct RichText: View {
     var color: Color = .primary
 
     var body: some View {
-        Text((try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text))
-            .font(font).foregroundStyle(color)
-            .textSelection(.enabled).lineSpacing(3)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        RichTextView(text: text, font: font, color: color)
     }
 }
 
@@ -266,7 +264,7 @@ private struct NodeView: View {
                         .foregroundStyle(node.state == .pending || node.state == .replaced ? .tertiary : .primary)
                         .fixedSize(horizontal: false, vertical: true)
                     if hiddenSteps > 0 {
-                        Text("\(hiddenSteps) step\(hiddenSteps == 1 ? "" : "s")").font(.caption).foregroundStyle(.tertiary)
+                        Text(hiddenSteps == 1 ? String(localized: "1 step") : String(localized: "\(hiddenSteps) steps")).font(.caption).foregroundStyle(.tertiary)
                     }
                 }
             }
@@ -325,7 +323,7 @@ private struct NodeView: View {
 
     private func subagentMeta(_ info: SubagentInfo) -> String {
         var parts: [String] = []
-        if info.toolCount > 0 { parts.append("\(info.toolCount) tool\(info.toolCount == 1 ? "" : "s")") }
+        if info.toolCount > 0 { parts.append(info.toolCount == 1 ? String(localized: "1 tool") : String(localized: "\(info.toolCount) tools")) }
         if info.tokens > 0 { parts.append(info.tokens >= 1000 ? "\(info.tokens / 1000)k tokens" : "\(info.tokens) tokens") }
         return parts.joined(separator: " · ")
     }
@@ -350,7 +348,7 @@ private struct ThoughtLine: View {
                 Text(parts.rest).font(.callout).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
             }
             if !parts.rest.isEmpty {
-                Button(open ? "Less" : "More") { withAnimation(.easeOut(duration: 0.15)) { open.toggle() } }
+                Button(open ? String(localized: "Less") : String(localized: "More")) { withAnimation(.easeOut(duration: 0.15)) { open.toggle() } }
                     .buttonStyle(.plain).font(.caption).foregroundStyle(.tertiary)
             }
         }
@@ -384,11 +382,11 @@ private struct StateGlyph: View {
 
     private var label: String {
         switch state {
-        case .pending: "Waiting"
-        case .running: "In progress"
-        case .done: "Done"
-        case .failed: "Failed"
-        case .replaced: "Changed course"
+        case .pending: String(localized: "Waiting")
+        case .running: String(localized: "In progress")
+        case .done: String(localized: "Done")
+        case .failed: String(localized: "Failed")
+        case .replaced: String(localized: "Changed course")
         }
     }
 }
@@ -412,7 +410,7 @@ private struct TurnMark: View {
                 }
             }
             .font(.system(size: 15, weight: .regular)).frame(width: 16, height: 16)
-            .accessibilityLabel(turn.isRunning ? "Working" : "Finished")
+            .accessibilityLabel(turn.isRunning ? String(localized: "Working") : String(localized: "Finished"))
         }
     }
 }
@@ -474,8 +472,8 @@ struct TrailRing: View {
 
     private var accessibility: String {
         let progress = turn.progress
-        var text = turn.isRunning ? "Working" : (turn.outcome == .finished ? "Finished" : turn.outcome == .cancelled ? "Stopped" : "Failed")
-        if progress.total > 1 { text += ", \(progress.done) of \(progress.total) done" }
+        var text = turn.isRunning ? String(localized: "Working") : (turn.outcome == .finished ? String(localized: "Finished") : turn.outcome == .cancelled ? String(localized: "Stopped") : String(localized: "Failed"))
+        if progress.total > 1 { text += String(localized: ", \(progress.done) of \(progress.total) done") }
         return text
     }
 }
@@ -498,18 +496,18 @@ enum TrailLabel {
             let withoutRange = path.split(separator: ":", maxSplits: 1).first.map(String.init) ?? path
             return (withoutRange as NSString).lastPathComponent
         }
-        if title.hasPrefix("read: ") { return "Read \(name(String(title.dropFirst(6))))" }
-        if title.hasPrefix("glob: ") { return "Listed \(title.dropFirst(6))" }
-        if title.hasPrefix("grep: ") { return "Searched \(title.dropFirst(6))" }
+        if title.hasPrefix("read: ") { return String(localized: "Read \(name(String(title.dropFirst(6))))") }
+        if title.hasPrefix("glob: ") { return String(localized: "Listed \(String(title.dropFirst(6)))") }
+        if title.hasPrefix("grep: ") { return String(localized: "Searched \(String(title.dropFirst(6)))") }
         if title.hasPrefix("edit: ") || title.hasPrefix("write: ") {
             let rest = title.drop { $0 != ":" }.dropFirst().trimmingCharacters(in: .whitespaces)
-            return "Edited \(name(rest))"
+            return String(localized: "Edited \(name(rest))")
         }
         if title.hasPrefix("$ ") {
             let command = title.dropFirst(2).split(separator: "\n", maxSplits: 1).first.map(String.init) ?? ""
-            return "Ran \(command)"
+            return String(localized: "Ran \(command)")
         }
-        if title == "task" { return "Started subagents" }
+        if title == "task" { return String(localized: "Started subagents") }
         return friendlyStep(title)
     }
 }

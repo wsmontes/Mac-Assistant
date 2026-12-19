@@ -15,7 +15,7 @@ final class StageController: NSObject, WKNavigationDelegate {
     private var dismissTask: Task<Void, Never>?
 
     /// Scenes cannot reach the network or the disk: everything comes inline in the HTML.
-    private static let policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'"
+    static let policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'"
 
     func show(_ scene: StageScene) {
         dismissTask?.cancel()
@@ -35,9 +35,7 @@ final class StageController: NSObject, WKNavigationDelegate {
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             panel.animator().alphaValue = 1
         }
-        if scene.haptic { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) }
-        if let sound = scene.sound { NSSound(named: NSSound.Name(sound))?.play() }
-        if let narration = scene.narration, !narration.isEmpty { speak?(narration) }
+        announce(scene)
         if scene.seconds > 0 {
             dismissTask = Task { [weak self] in
                 try? await Task.sleep(nanoseconds: UInt64(scene.seconds) * 1_000_000_000)
@@ -46,6 +44,13 @@ final class StageController: NSObject, WKNavigationDelegate {
         }
         NSAccessibility.post(element: panel, notification: .announcementRequested,
                              userInfo: [.announcement: scene.title, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    }
+
+    /// The sound, the tap and the words that go with something shown.
+    func announce(_ scene: StageScene) {
+        if scene.haptic { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) }
+        if let sound = scene.sound { NSSound(named: NSSound.Name(sound))?.play() }
+        if let narration = scene.narration, !narration.isEmpty { speak?(narration) }
     }
 
     func dismiss() {

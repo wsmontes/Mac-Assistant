@@ -12,7 +12,12 @@ struct CompanionSettingsView: View {
     @State private var phrases = AppModel.companion.config.strings("voice.wakePhrases").joined(separator: ", ")
     @State private var quiet = AppModel.companion.config.string("initiative.quietHours")
     @State private var routines = AppModel.companion.routines.all()
-    @State private var memories = MemoryStore().all()
+    @State private var dailyLimit = AppModel.companion.config.int("spend.dailyLimit")
+    @State private var learns = AppModel.companion.config.bool("memory.learn")
+    @State private var suggests = AppModel.companion.config.bool("home.suggestions")
+    @State private var folders = Mind.shared.folderNames ?? []
+    @State private var reviews = AppModel.companion.config.bool("monitors.review")
+    @State private var repairs = AppModel.companion.config.bool("monitors.repair")
     @State private var perceptionOn = AppModel.companion.config.bool("perception.enabled")
     @State private var perceptionAutoLoad = AppModel.companion.config.bool("perception.autoLoadModel")
     @State private var perceptionStatus = ""
@@ -62,22 +67,36 @@ struct CompanionSettingsView: View {
                     }
                 }
             } header: { Text("Initiative") } footer: {
-                Text(routines.isEmpty ? "Ask the assistant to remind you or check something on a schedule." : "Each run is one model call.")
+                Text(routines.isEmpty ? String(localized: "Ask the assistant to remind you or check something on a schedule.") : String(localized: "Each run is one model call."))
             }
             Section {
-                ForEach(memories) { note in
-                    HStack {
-                        Text(note.text).lineLimit(2)
-                        Spacer()
-                        Button(role: .destructive) {
-                            _ = try? MemoryStore().forget(id: note.id)
-                            memories = MemoryStore().all()
-                        } label: { Image(systemName: "trash") }
-                        .buttonStyle(.borderless).accessibilityLabel("Forget this")
-                    }
+                LabeledContent("Spent today") { Text(AppModel.usage.day().spend, format: .currency(code: "USD")) }
+                Stepper(value: $dailyLimit, in: 0...500) {
+                    LabeledContent("Daily limit") { if dailyLimit == 0 { Text("None") } else { Text(dailyLimit, format: .currency(code: "USD").precision(.fractionLength(0))) } }
                 }
-                if memories.isEmpty { Text("Nothing yet.").foregroundStyle(.secondary) }
-            } header: { Text("What the assistant remembers") }
+                .onChange(of: dailyLimit) { _, value in save("spend.dailyLimit", .number(Double(value))) }
+            } header: { Text("Spending") } footer: {
+                Text("When the limit is reached, routines and tasks from other agents wait until tomorrow. What you ask for yourself still runs, except that in Unsupervised mode work under way pauses too. The amount is what the engine reports.")
+            }
+            Section {
+                Toggle("Learn from conversations", isOn: $learns).onChange(of: learns) { _, on in save("memory.learn", .bool(on)) }
+                Toggle("Suggest what to do next", isOn: $suggests).onChange(of: suggests) { _, on in save("home.suggestions", .bool(on)) }
+                ForEach(["Documents", "Desktop", "Downloads"], id: \.self) { name in
+                    Toggle(isOn: Binding(get: { folders.contains(name) }, set: { on in
+                        folders = ["Documents", "Desktop", "Downloads"].filter { $0 == name ? on : folders.contains($0) }
+                        Mind.shared.setFolders(folders)
+                    })) { Text("Use file names from \(FileManager.default.displayName(atPath: NSHomeDirectory() + "/" + name))") }
+                    .disabled(!suggests)
+                }
+            } header: { Text("Memory and suggestions") } footer: {
+                Text("Learning reads only what you wrote, and suggestions read only names and dates of files, never their contents. Both use the AI model a few times a day. See and change what I know under Memory.")
+            }
+            Section {
+                Toggle("Check finished background work", isOn: $reviews).onChange(of: reviews) { _, on in save("monitors.review", .bool(on)) }
+                Toggle("Repair its own tools", isOn: $repairs).onChange(of: repairs) { _, on in save("monitors.repair", .bool(on)) }
+            } header: { Text("Monitors") } footer: {
+                Text("Only in Unsupervised mode. A second model looks at each background task before it counts as done, and a broken tool it made is repaired, at most twice a day.")
+            }
             Section {
                 Toggle("Observe the window the assistant is operating", isOn: $perceptionOn)
                     .onChange(of: perceptionOn) { _, on in

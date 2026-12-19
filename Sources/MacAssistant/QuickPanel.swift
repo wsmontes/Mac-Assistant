@@ -29,6 +29,30 @@ final class GlobalHotKey {
     }
 }
 
+/// The key combinations offered for the quick panel.
+enum QuickShortcut: String, CaseIterable, Identifiable {
+    case optionSpace, controlOptionSpace, shiftOptionSpace, shiftCommandSpace
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .optionSpace: "⌥Space"
+        case .controlOptionSpace: "⌃⌥Space"
+        case .shiftOptionSpace: "⌥⇧Space"
+        case .shiftCommandSpace: "⇧⌘Space"
+        }
+    }
+    var modifiers: Int {
+        switch self {
+        case .optionSpace: optionKey
+        case .controlOptionSpace: controlKey | optionKey
+        case .shiftOptionSpace: shiftKey | optionKey
+        case .shiftCommandSpace: shiftKey | cmdKey
+        }
+    }
+    static var saved: QuickShortcut { QuickShortcut(rawValue: UserDefaults.standard.string(forKey: DefaultsKey.quickShortcut) ?? "") ?? .optionSpace }
+}
+
 private final class QuickPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
@@ -41,18 +65,17 @@ final class QuickPanelController {
     private var hotKey: GlobalHotKey?
     private let width: CGFloat = 640
 
-    var isEnabled = false {
-        didSet {
-            guard isEnabled != oldValue else { return }
-            if isEnabled {
-                hotKey = GlobalHotKey(keyCode: kVK_Space, modifiers: optionKey) { [weak self] in
-                    DispatchQueue.main.async { MainActor.assumeIsolated { self?.toggle() } }
-                }
-            } else {
-                hotKey = nil
-                hide()
-            }
+    /// Follows the settings. Returns false when macOS refused the combination, usually because another app holds it.
+    @discardableResult
+    func applySettings() -> Bool {
+        hotKey = nil
+        guard UserDefaults.standard.object(forKey: DefaultsKey.quickPanel) as? Bool ?? true else { hide(); return true }
+        let shortcut = QuickShortcut.saved
+        hotKey = GlobalHotKey(keyCode: kVK_Space, modifiers: shortcut.modifiers) { [weak self] in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.toggle() } }
         }
+        if hotKey == nil { Log.error(.agent, "macOS refused the shortcut \(shortcut.label)") }
+        return hotKey != nil
     }
 
     func toggle() { panel?.isVisible == true ? hide() : show() }
@@ -144,8 +167,11 @@ struct QuickPanelView: View {
                     .textFieldStyle(.plain).font(.title3).focused($focused)
                     .onSubmit(send)
                 if agent.isBusy {
-                    Button { agent.cancel() } label: { Image(systemName: "stop.circle.fill").font(.title3) }.buttonStyle(.borderless).help("Stop")
+                    Button { agent.cancel() } label: { Image(systemName: "stop.circle.fill").font(.title3) }.buttonStyle(.borderless).help("Stop").accessibilityLabel("Stop")
                 }
+                Button { composer.sendToBackground(); close() } label: { Image(systemName: "square.stack.3d.up").font(.title3) }
+                    .buttonStyle(.borderless).disabled(!composer.canSend).keyboardShortcut(.return, modifiers: .command)
+                    .help("Do this in the background (⌘↩)").accessibilityLabel("Do this in the background")
             }
             .padding(.horizontal, 18).frame(minHeight: 62)
             }
@@ -155,8 +181,8 @@ struct QuickPanelView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
                         ForEach(approvals) { entry in approvalRow(entry) }
-                        if steps > 0 && answer == nil { Text("Working… \(steps) step\(steps == 1 ? "" : "s")").font(.callout).foregroundStyle(.secondary) }
-                        if let answer { Text(markdown(answer)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
+                        if steps > 0 && answer == nil { Text(String(localized: "Working…") + " " + (steps == 1 ? String(localized: "1 step") : String(localized: "\(steps) steps"))).font(.callout).foregroundStyle(.secondary) }
+                        if let answer { RichTextView(text: answer).frame(maxWidth: .infinity, alignment: .leading) }
                     }
                     .padding(18)
                 }
@@ -188,12 +214,13 @@ struct QuickPanelView: View {
             Text(entry.text).font(.callout.monospaced()).lineLimit(4)
             HStack {
                 ForEach(entry.options.filter { $0.kind == "allow_once" || $0.kind == "reject_once" }) { option in
-                    Button(option.kind == "allow_once" ? "Allow" : "Deny") { agent.answer(entry, option: option) }
+                    Button(option.kind == "allow_once" ? String(localized: "Allow") : String(localized: "Deny")) { agent.answer(entry, option: option) }
                         .buttonStyle(.bordered).tint(option.kind == "reject_once" ? .red : nil).controlSize(.small)
-                        .accessibilityLabel(option.kind == "allow_once" ? "Allow" : "Deny")
+                        .accessibilityLabel(option.kind == "allow_once" ? String(localized: "Allow") : String(localized: "Deny"))
                         .accessibilityHint(entry.text)
                 }
             }
+            StopAskingButton(entry: entry)
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
         .background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -202,12 +229,9 @@ struct QuickPanelView: View {
     private func focus() { DispatchQueue.main.async { focused = true } }
 
     private func send() {
-        guard composer.canSend, !agent.isBusy else { return }
+        guard composer.canSend else { return }
         startIndex = agent.entries.count
         composer.send(to: agent)
     }
 
-    private func markdown(_ text: String) -> AttributedString {
-        (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
-    }
 }

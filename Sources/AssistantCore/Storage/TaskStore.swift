@@ -22,6 +22,8 @@ public struct TaskRecord: Codable, Equatable, Identifiable, Sendable {
     public var createdAt: Date
     public var startedAt: Date?
     public var finishedAt: Date?
+    /// Its conversation in the history, so it can go on with everything it learned.
+    public var conversation: UUID? = nil
 
     public var id: Int { number }
 }
@@ -74,6 +76,9 @@ public final class TaskStore: @unchecked Sendable {
                     detail TEXT NOT NULL DEFAULT ''
                 )
                 """)
+            if try !db.queryUnlockedForTransaction("PRAGMA table_info(tasks)").contains(where: { $0.string("name") == "conversation" }) {
+                try db.executeUnlockedForTransaction("ALTER TABLE tasks ADD COLUMN conversation TEXT")
+            }
             try db.executeUnlockedForTransaction("CREATE INDEX IF NOT EXISTS task_events_task ON task_events(task_number, id)")
             try db.executeUnlockedForTransaction("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         }
@@ -135,6 +140,24 @@ public final class TaskStore: @unchecked Sendable {
                 }
             }
         }
+    }
+
+    public func setConversation(_ number: Int, _ id: UUID) throws {
+        try database.execute("UPDATE tasks SET conversation = ? WHERE number = ?", [.text(id.uuidString), .int(Int64(number))])
+    }
+
+    /// Forgets a task and its events. Its number is never used again.
+    public func delete(_ number: Int) throws {
+        try database.transaction {
+            try database.executeUnlockedForTransaction("DELETE FROM tasks WHERE number = ?", [.int(Int64(number))])
+            try database.executeUnlockedForTransaction("DELETE FROM task_events WHERE task_number = ?", [.int(Int64(number))])
+        }
+    }
+
+    /// How often something happened to a task since a moment, such as starting again by itself.
+    public func count(of kind: String, for number: Int, since: Date) -> Int {
+        (try? database.query("SELECT COUNT(*) AS n FROM task_events WHERE task_number = ? AND kind = ? AND at > ?",
+                             [.int(Int64(number)), .text(kind), .double(since.timeIntervalSince1970)]).first?.int("n")) ?? 0
     }
 
     public func updateInstructions(_ number: Int, instructions: String, event: String = "steered") throws {
@@ -230,6 +253,7 @@ public final class TaskStore: @unchecked Sendable {
                           state: state, result: row["result"]?.string ?? "", error: row["error"]?.string,
                           createdAt: Date(timeIntervalSince1970: row["created_at"]?.double ?? 0),
                           startedAt: row["started_at"]?.double.map { Date(timeIntervalSince1970: $0) },
-                          finishedAt: row["finished_at"]?.double.map { Date(timeIntervalSince1970: $0) })
+                          finishedAt: row["finished_at"]?.double.map { Date(timeIntervalSince1970: $0) },
+                          conversation: row["conversation"]?.string.flatMap(UUID.init(uuidString:)))
     }
 }

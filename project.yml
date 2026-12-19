@@ -26,6 +26,13 @@ targets:
       - path: Resources/AppIcon.icns
       - path: Resources/omp-overrides.yml
         buildPhase: resources
+      - path: Resources/maviz.py
+        buildPhase: resources
+      - path: Resources/maviz
+        buildPhase: resources
+      # The interface in Portuguese. The keys are the English texts in the code, those of AssistantCore included.
+      - path: Resources/Localizable.xcstrings
+      - path: Resources/InfoPlist.xcstrings
     dependencies:
       - package: Core
         product: AssistantCore

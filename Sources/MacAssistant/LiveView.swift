@@ -224,7 +224,7 @@ private struct LiveViewPanel: View {
     private var caption: String {
         if !model.caption.isEmpty { return model.caption }
         if let step = agent.entries.last(where: { $0.kind == .tool }) { return friendlyStep(step.text) }
-        return agent.isBusy ? "Working…" : "Idle"
+        return agent.isBusy ? String(localized: "Working…") : String(localized: "Idle")
     }
 
     var body: some View {
@@ -255,13 +255,13 @@ private struct LiveViewPanel: View {
     @ViewBuilder private var overlay: some View {
         switch model.status {
         case .needsPermission:
-            message(symbol: "rectangle.dashed.badge.record", text: "Allow Screen Recording to watch other apps.", button: "Open Settings") {
+            message(symbol: "rectangle.dashed.badge.record", text: String(localized: "Allow Screen Recording to watch other apps."), button: String(localized: "Open Settings")) {
                 NSWorkspace.shared.open(LiveViewController.settingsURL)
             }
         case .waiting:
-            message(symbol: "hourglass", text: "Waiting for \(model.app)…", button: nil) {}
+            message(symbol: "hourglass", text: String(localized: "Waiting for \(model.app)…"), button: nil) {}
         case .notFound:
-            message(symbol: "questionmark.square.dashed", text: "No window of \(model.app) to show.", button: nil) {}
+            message(symbol: "questionmark.square.dashed", text: String(localized: "No window of \(model.app) to show."), button: nil) {}
         default:
             EmptyView()
         }

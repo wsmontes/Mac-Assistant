@@ -2,6 +2,13 @@ import AppKit
 import AssistantCore
 import Observation
 
+private final class AskedFingerprints: @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [String: String] = [:]
+    func set(_ id: String, _ value: String) { lock.withLock { values[id] = value } }
+    func get(_ id: String) -> String? { lock.withLock { values[id] } }
+}
+
 /// Keeps the list of extensions current, opens their windows, asks for approval and records every change.
 @MainActor @Observable
 final class ExtensionHost {
@@ -18,6 +25,20 @@ final class ExtensionHost {
     func start() {
         guard polling == nil else { return }
         try? store.bootstrap()
+        // A tool of an extension is code too: the assistant may run it only if the user approved this exact version.
+        let store = store, asked = AskedFingerprints()
+        ExtensionTrust.connect(check: { id in
+            guard let info = try? store.info(id: id), let manifest = info.manifest else { return false }
+            let fingerprint = ExtensionApproval.fingerprint(permissions: manifest.allPermissions, directory: info.directory)
+            asked.set(id, fingerprint)
+            return (UserDefaults.standard.dictionary(forKey: Self.approvalsKey) as? [String: String])?[id] == fingerprint
+        }, record: { id in
+            // What is approved is the version the question was about, not whatever is there when the answer comes.
+            guard let fingerprint = asked.get(id) else { return }
+            var approvals = UserDefaults.standard.dictionary(forKey: Self.approvalsKey) as? [String: String] ?? [:]
+            approvals[id] = fingerprint
+            UserDefaults.standard.set(approvals, forKey: Self.approvalsKey)
+        })
         Task { await tick() }
         polling = Task { [weak self] in
             while !Task.isCancelled {
@@ -89,9 +110,9 @@ final class ExtensionHost {
         do { info = try store.info(id: extensionID) } catch { return error.localizedDescription }
         guard info.isValid, let manifest = info.manifest else { return "\(info.displayName) has problems: \(info.problems.joined(separator: " "))" }
         guard let spec = manifest.windows?.first(where: { $0.id == windowID }) ?? (windowID == nil ? manifest.windows?.first : nil) else {
-            return "\(info.displayName) has no window to open."
+            return String(localized: "\(info.displayName) has no window to open.")
         }
-        guard approve(manifest, directory: info.directory) else { return "Permissions were not approved." }
+        guard approve(manifest, directory: info.directory) else { return String(localized: "Permissions were not approved.") }
 
         let key = "\(extensionID)/\(spec.id)"
         if let existing = open[key] {
@@ -108,7 +129,7 @@ final class ExtensionHost {
 
     // MARK: Approval
 
-    private static let approvalsKey = "extensionApprovals"
+    private nonisolated static let approvalsKey = "extensionApprovals"
 
     private func storedApprovals() -> [String: String] {
         UserDefaults.standard.dictionary(forKey: Self.approvalsKey) as? [String: String] ?? [:]
@@ -131,11 +152,11 @@ final class ExtensionHost {
 
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "Allow “\(manifest.name)” to use these?"
+        alert.messageText = String(localized: "Allow “\(manifest.name)” to use these?")
         alert.informativeText = permissions.summary.map { "• \($0)" }.joined(separator: "\n")
-            + "\n\nThe extension's code and permissions are shown by this approval. Any change to its files asks again. Only allow what it should be doing."
-        alert.addButton(withTitle: "Allow")
-        alert.addButton(withTitle: "Don’t Allow")
+            + String(localized: "\n\nThe extension's code and permissions are shown by this approval. Any change to its files asks again. Only allow what it should be doing.")
+        alert.addButton(withTitle: String(localized: "Allow"))
+        alert.addButton(withTitle: String(localized: "Don’t Allow"))
         guard alert.runModal() == .alertFirstButtonReturn else { return false }
         approvals[manifest.id] = fingerprint
         UserDefaults.standard.set(approvals, forKey: Self.approvalsKey)

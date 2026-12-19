@@ -90,6 +90,8 @@ public struct ExtensionManifest: Codable, Equatable, Sendable {
     public var windows: [ExtensionWindow]?
     public var tools: [ExtensionTool]?
     public var automations: [ExtensionAutomation]?
+    /// Its tools run inside the system's sandbox: no network unless `permissions.network` names hosts, writing only in its data folder and `permissions.folders`.
+    public var sandbox: Bool?
 
     public var allPermissions: ExtensionPermissions { permissions ?? ExtensionPermissions() }
 }

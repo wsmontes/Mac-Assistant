@@ -19,6 +19,7 @@ public enum ExtensionSchema {
         "name": { "type": "string", "minLength": 1, "maxLength": 60 },
         "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
         "description": { "type": "string", "maxLength": 300 },
+        "sandbox": { "type": "boolean", "description": "Run the tools in the system's sandbox: network only when permissions.network names hosts, writing only in the data folder and permissions.folders." },
         "icon": { "type": "string", "description": "An SF Symbol name, for example \"checklist\"." },
         "permissions": {
           "type": "object",
@@ -95,7 +96,7 @@ public enum ExtensionSchema {
                   "additionalProperties": false,
                   "properties": {
                     "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$" },
-                    "tool": { "type": "string", "description": "A tool of this extension, or \"extension-id/tool\"." },
+                    "tool": { "type": "string", "description": "A tool of this extension, \"extension-id/tool\", or \"app/tool\" for material_save, material_update, material_read, memory_recall, notify_user and speak." },
                     "input": { "description": "JSON given to the tool. Strings may use {{input.x}}, {{item.path}}, {{item.name}} and {{steps.ID.field}}." },
                     "continueOnError": { "type": "boolean" }
                   }

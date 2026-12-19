@@ -57,7 +57,7 @@ struct ConversationView: View {
     }
 
     private func summary(_ timeline: Timeline) -> String {
-        var parts = ["\(timeline.entries.count) messages"]
+        var parts = [String(localized: "\(timeline.entries.count) messages")]
         if timeline.participants.count > 0 { parts.append(timeline.participants.prefix(3).joined(separator: ", ") + (timeline.participants.count > 3 ? " +\(timeline.participants.count - 3)" : "")) }
         if let p = timeline.period {
             parts.append("\(p.lowerBound.formatted(date: .abbreviated, time: .omitted)) – \(p.upperBound.formatted(date: .abbreviated, time: .omitted))")
@@ -169,7 +169,7 @@ private struct AttachmentChip: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: symbol).imageScale(.small)
-            Text(attachment.fileName ?? "Media not included in export").lineLimit(1).truncationMode(.middle)
+            Text(attachment.fileName ?? String(localized: "Media not included in export")).lineLimit(1).truncationMode(.middle)
             if let duration { Text(String(format: "%d:%02d", Int(duration) / 60, Int(duration) % 60)).monospacedDigit() }
         }
         .font(.caption)
@@ -196,7 +196,7 @@ enum Exporter {
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
-        panel.prompt = "Export Here"
+        panel.prompt = String(localized: "Export Here")
         guard panel.runModal() == .OK, let folder = panel.url else { return }
         for format in TimelineFormat.allCases {
             try? format.render(timeline).write(to: folder.appendingPathComponent("\(job.title).\(format.fileExtension)"), atomically: true, encoding: .utf8)

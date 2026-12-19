@@ -50,11 +50,14 @@ public struct Schedule: Codable, Equatable, Sendable {
 
     public var summary: String {
         switch kind {
-        case .once: return "once at \(at.map { ISO8601DateFormatter().string(from: $0) } ?? "?")"
-        case .every: return "every \(minutes ?? 0) min"
+        case .once: return String(localized: "Once, \(at?.formatted(date: .abbreviated, time: .shortened) ?? "?")")
+        case .every: return String(localized: "Every \(minutes ?? 0) minutes")
         case .daily:
             let time = String(format: "%02d:%02d", hour ?? 0, minute ?? 0)
-            return weekdays?.isEmpty == false ? "daily at \(time) on weekdays \(weekdays!.map(String.init).joined(separator: ","))" : "daily at \(time)"
+            guard let weekdays, !weekdays.isEmpty else { return String(localized: "Every day at \(time)") }
+            let names = Calendar.current.shortWeekdaySymbols
+            let days = weekdays.filter { (1...7).contains($0) }.sorted().map { names[$0 - 1] }.joined(separator: ", ")
+            return String(localized: "\(days) at \(time)")
         }
     }
 }
@@ -68,10 +71,17 @@ public struct Routine: Codable, Equatable, Identifiable, Sendable {
     public var enabled: Bool
     public var created: Date
     public var lastRun: Date?
+    /// Times it was started since it last finished, and when. A run cut short by a crash or an error is tried again.
+    public var attempts: Int?
+    public var lastAttempt: Date?
 
     /// True when a run was scheduled after the last run (or creation) and is not done yet.
     public func isDue(now: Date, calendar: Calendar = .current) -> Bool {
         guard enabled, let next = schedule.next(after: lastRun ?? created, calendar: calendar) else { return false }
         return next <= now
     }
+
+    /// After this many tries without finishing, the occurrence is given up.
+    public static let maximumAttempts = 3
+    static let retryDelay: TimeInterval = 300
 }

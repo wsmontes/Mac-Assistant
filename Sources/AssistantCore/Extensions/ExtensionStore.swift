@@ -17,6 +17,8 @@ public enum ExtensionError: LocalizedError {
 /// It knows nothing about windows, so the app and the tool server share it.
 public struct ExtensionStore: Sendable {
     public let root: URL
+    /// What a pipeline may use of the app itself: only things that read, or that make something new and can be undone.
+    public static let appTools: Set<String> = ["material_save", "material_update", "material_read", "memory_recall", "notify_user", "speak"]
 
     public init(root: URL = ExtensionStore.defaultRoot) { self.root = root }
 
@@ -252,16 +254,27 @@ public struct ExtensionStore: Sendable {
         }
         let data = dataDirectory(for: id)
         try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
-        let environment = [
+        var environment = [
             "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "HOME": NSHomeDirectory(), "LANG": "en_US.UTF-8",
             "ASSISTANT_EXTENSION_DIR": info.directory.path, "ASSISTANT_DATA_DIR": data.path,
         ]
         let timeout = Double(tool.timeoutSeconds ?? 60)
         let payload = (try? JSONEncoder().encode(input)) ?? Data("{}".utf8)
         let output: ProcessOutput
+        var program = executableURL
+        if manifest.sandbox == true {
+            let folders = manifest.allPermissions.folders.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }
+            let boxed = Sandbox.wrap(executableURL, command, writable: [data] + folders, network: !manifest.allPermissions.network.isEmpty)
+            (program, command) = (boxed.executable, boxed.arguments)
+            // The shared temporary folder is closed to it, so it gets one of its own.
+            let scratch = data.appendingPathComponent("tmp", isDirectory: true)
+            try? FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+            environment["TMPDIR"] = scratch.path
+            environment["PYTHONDONTWRITEBYTECODE"] = "1"
+        }
         do {
             output = try await ProcessRunner.run(
-                executable: executableURL,
+                executable: program,
                 arguments: command,
                 directory: info.directory,
                 environment: environment,

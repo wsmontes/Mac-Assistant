@@ -6,14 +6,15 @@ enum KeychainStore {
     static let service = Bundle.main.bundleIdentifier ?? "com.wsmontes.mac-assistant"
 
     enum Account: String, CaseIterable, Identifiable {
-        case openai, anthropic, deepseek, transcription
+        case openai, anthropic, deepseek, transcription, telegram
         var id: String { rawValue }
         var title: String {
             switch self {
             case .openai: "OpenAI"
             case .anthropic: "Anthropic (Claude)"
             case .deepseek: "DeepSeek"
-            case .transcription: "Transcription API"
+            case .telegram: "Telegram"
+            case .transcription: String(localized: "Transcription API")
             }
         }
         /// Environment variable OMP reads for this provider.
@@ -22,7 +23,7 @@ enum KeychainStore {
             case .openai: "OPENAI_API_KEY"
             case .anthropic: "ANTHROPIC_API_KEY"
             case .deepseek: "DEEPSEEK_API_KEY"
-            case .transcription: nil
+            case .transcription, .telegram: nil
             }
         }
     }

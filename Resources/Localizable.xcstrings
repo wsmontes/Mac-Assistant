@@ -1,0 +1,7152 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "\n\nThe extension's code and permissions are shown by this approval. Any change to its files asks again. Only allow what it should be doing.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "\n\nEsta aprovação cobre o código e as permissões da extensão. Qualquer mudança nos arquivos dela faz a pergunta de novo. Permita só o que ela deveria estar fazendo."
+          }
+        }
+      }
+    },
+    " Edit them from the button under the message field.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " Edite-as no botão abaixo do campo de mensagem."
+          }
+        }
+      }
+    },
+    "%@": {},
+    "%@ (.%@)": {},
+    "%@ I try again at %@.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ Tento de novo às %2$@."
+          }
+        }
+      }
+    },
+    "%@ asks for a folder": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pede uma pasta"
+          }
+        }
+      }
+    },
+    "%@ at %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ às %2$@"
+          }
+        }
+      }
+    },
+    "%@ has no window to open.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ não tem janela para abrir."
+          }
+        }
+      }
+    },
+    "%lld": {},
+    "%lld apps": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld apps"
+          }
+        }
+      }
+    },
+    "%lld audio files could not be transcribed": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld áudios não puderam ser transcritos"
+          }
+        }
+      }
+    },
+    "%lld blocked.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld bloqueadas."
+          }
+        }
+      }
+    },
+    "%lld failed": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld com falha"
+          }
+        }
+      }
+    },
+    "%lld memories": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld memórias"
+          }
+        }
+      }
+    },
+    "%lld messages": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld mensagens"
+          }
+        }
+      }
+    },
+    "%lld steps": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld etapas"
+          }
+        }
+      }
+    },
+    "%lld subagents": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld subagentes"
+          }
+        }
+      }
+    },
+    "%lld things in the last day.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld coisas no último dia."
+          }
+        }
+      }
+    },
+    "%lld tools": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ferramentas"
+          }
+        }
+      }
+    },
+    "%lld windows": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld janelas"
+          }
+        }
+      }
+    },
+    "%lld/%lld": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    ", %lld of %lld done": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", %1$lld de %2$lld concluídas"
+          }
+        }
+      }
+    },
+    ".%@": {},
+    "1 step": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 etapa"
+          }
+        }
+      }
+    },
+    "1 subagent": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 subagente"
+          }
+        }
+      }
+    },
+    "1 tool": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 ferramenta"
+          }
+        }
+      }
+    },
+    "1 window": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 janela"
+          }
+        }
+      }
+    },
+    "22:00-07:00": {},
+    "A daily briefing, a reminder, a folder check.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um resumo diário, um lembrete, uma olhada numa pasta."
+          }
+        }
+      }
+    },
+    "A short summary of what the assistant did in the last day.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um resumo curto do que o assistente fez no último dia."
+          }
+        }
+      }
+    },
+    "AI": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IA"
+          }
+        }
+      }
+    },
+    "API key": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chave de API"
+          }
+        }
+      }
+    },
+    "Accessibility": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acessibilidade"
+          }
+        }
+      }
+    },
+    "Actions, approvals and blocked attempts show up here.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ações, aprovações e tentativas bloqueadas aparecem aqui."
+          }
+        }
+      }
+    },
+    "Activity": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atividade"
+          }
+        }
+      }
+    },
+    "Add": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar"
+          }
+        }
+      }
+    },
+    "Add a key first.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicione uma chave primeiro."
+          }
+        }
+      }
+    },
+    "Add something to remember…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicione algo para eu lembrar…"
+          }
+        }
+      }
+    },
+    "Add your DeepSeek key and I’ll set up the rest.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicione sua chave do DeepSeek e eu configuro o resto."
+          }
+        }
+      }
+    },
+    "Address": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Endereço"
+          }
+        }
+      }
+    },
+    "Adds the menu bar status and a Watch button when I work in another app.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acrescenta o estado na barra de menus e um botão Assistir quando trabalho em outro app."
+          }
+        }
+      }
+    },
+    "Adds the menu bar status, and a notification with a Watch button when the assistant works in another app.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acrescenta o estado na barra de menus e uma notificação com o botão Assistir quando o assistente trabalha em outro app."
+          }
+        }
+      }
+    },
+    "All Formats to Folder…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos os formatos numa pasta…"
+          }
+        }
+      }
+    },
+    "Allow": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir"
+          }
+        }
+      }
+    },
+    "Allow Everything": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir tudo"
+          }
+        }
+      }
+    },
+    "Allow Screen Recording to watch other apps.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permita a Gravação de Tela para assistir a outros apps."
+          }
+        }
+      }
+    },
+    "Allow for This Chat": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir nesta conversa"
+          }
+        }
+      }
+    },
+    "Allow the microphone in System Settings › Privacy & Security.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permita o microfone em Ajustes do Sistema › Privacidade e Segurança."
+          }
+        }
+      }
+    },
+    "Allow “%@” to use these?": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir que “%@” use isto?"
+          }
+        }
+      }
+    },
+    "Allow, and Ask Only When Critical": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir e perguntar só no que é crítico"
+          }
+        }
+      }
+    },
+    "Allowed": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitido"
+          }
+        }
+      }
+    },
+    "Also shows a live view of any app I operate.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Também mostra ao vivo qualquer app que eu esteja operando."
+          }
+        }
+      }
+    },
+    "Also shows a small floating window of any app the assistant operates, in any Space. Needs Screen Recording.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Também mostra uma janelinha flutuante de qualquer app que o assistente opere, em qualquer Space. Precisa da Gravação de Tela."
+          }
+        }
+      }
+    },
+    "Always Deny": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sempre negar"
+          }
+        }
+      }
+    },
+    "An app made by Mac Assistant": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um app feito pelo Mac Assistant"
+          }
+        }
+      }
+    },
+    "App": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App"
+          }
+        }
+      }
+    },
+    "Apple (built-in)": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple (integrado)"
+          }
+        }
+      }
+    },
+    "Apple’s developer tools": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ferramentas de desenvolvedor da Apple"
+          }
+        }
+      }
+    },
+    "Apple’s on-device engine has no automatic language detection. Auto-detect uses your system language.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O motor da Apple não detecta o idioma sozinho. Na detecção automática, vale o idioma do sistema."
+          }
+        }
+      }
+    },
+    "Approval needed": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preciso da sua aprovação"
+          }
+        }
+      }
+    },
+    "Approvals": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprovações"
+          }
+        }
+      }
+    },
+    "Apps": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps"
+          }
+        }
+      }
+    },
+    "Ask": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perguntar"
+          }
+        }
+      }
+    },
+    "Ask Each Time": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perguntar sempre"
+          }
+        }
+      }
+    },
+    "Ask Mac Assistant": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perguntar ao Mac Assistant"
+          }
+        }
+      }
+    },
+    "Ask Mac Assistant ${question}": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perguntar ao Mac Assistant ${question}"
+          }
+        }
+      }
+    },
+    "Ask Mac Assistant…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pergunte ao Mac Assistant…"
+          }
+        }
+      }
+    },
+    "Ask When Critical": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perguntar no que é crítico"
+          }
+        }
+      }
+    },
+    "Ask anything…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pergunte qualquer coisa…"
+          }
+        }
+      }
+    },
+    "Ask me for one, for example “every weekday at 8, brief me on my calendar”.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Peça uma, por exemplo “todo dia útil às 8, me faça um resumo da agenda”."
+          }
+        }
+      }
+    },
+    "Ask the assistant a question or give it a task. It can use files you pass in.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faça uma pergunta ou dê uma tarefa ao assistente. Ele pode usar os arquivos que você enviar."
+          }
+        }
+      }
+    },
+    "Ask the assistant to fix it, or edit the files.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Peça ao assistente para corrigir, ou edite os arquivos."
+          }
+        }
+      }
+    },
+    "Ask the assistant to remind you or check something on a schedule.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Peça ao assistente para lembrar você de algo ou verificar alguma coisa de tempos em tempos."
+          }
+        }
+      }
+    },
+    "Asks GitHub once a day. Nothing about you or this Mac is sent.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consulta o GitHub uma vez por dia. Nada sobre você ou este Mac é enviado."
+          }
+        }
+      }
+    },
+    "Asks for each permission in turn. You can still say no to any of them.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pede uma permissão de cada vez. Você pode recusar qualquer uma."
+          }
+        }
+      }
+    },
+    "Assistant": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assistente"
+          }
+        }
+      }
+    },
+    "Attach": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anexar"
+          }
+        }
+      }
+    },
+    "Attach Files…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anexar arquivos…"
+          }
+        }
+      }
+    },
+    "Attach files or a folder": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anexar arquivos ou uma pasta"
+          }
+        }
+      }
+    },
+    "Attach files or a folder to your next message": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anexar arquivos ou uma pasta à próxima mensagem"
+          }
+        }
+      }
+    },
+    "Audio, video or a whole folder.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Áudio, vídeo ou uma pasta inteira."
+          }
+        }
+      }
+    },
+    "Auto-load local UI-TARS when needed": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carregar o UI-TARS local quando preciso"
+          }
+        }
+      }
+    },
+    "Before acting": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antes de agir"
+          }
+        }
+      }
+    },
+    "Build a timeline or summarize it.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monte uma linha do tempo ou faça um resumo."
+          }
+        }
+      }
+    },
+    "Build a window": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Criar uma janela"
+          }
+        }
+      }
+    },
+    "Build me a small window that ": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crie para mim uma janelinha que "
+          }
+        }
+      }
+    },
+    "Built from source": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compilado do código-fonte"
+          }
+        }
+      }
+    },
+    "Can I decide the ordinary steps on my own?": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posso decidir sozinho os passos comuns?"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar"
+          }
+        }
+      }
+    },
+    "Catch Me Up": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que aconteceu"
+          }
+        }
+      }
+    },
+    "Catch me up": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que aconteceu?"
+          }
+        }
+      }
+    },
+    "Change what it is doing": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mudar o que ele está fazendo"
+          }
+        }
+      }
+    },
+    "Changed course": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mudou de rumo"
+          }
+        }
+      }
+    },
+    "Changed course: %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mudou de rumo: %@"
+          }
+        }
+      }
+    },
+    "Check Now": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificar agora"
+          }
+        }
+      }
+    },
+    "Check and Repair": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificar e reparar"
+          }
+        }
+      }
+    },
+    "Checked on every action. Shell commands are checked on the paths they mention, so this is a safeguard, not a sandbox.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vale para cada ação. Nos comandos, confiro os caminhos que eles citam: é uma proteção, não um isolamento completo."
+          }
+        }
+      }
+    },
+    "Checking this Mac and fixing what I can…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificando este Mac e corrigindo o que posso…"
+          }
+        }
+      }
+    },
+    "Choose": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher"
+          }
+        }
+      }
+    },
+    "Choose Work Folder…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher pasta de trabalho…"
+          }
+        }
+      }
+    },
+    "Choose audio, video, a WhatsApp export (.zip) or a folder": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha áudio, vídeo, uma exportação do WhatsApp (.zip) ou uma pasta"
+          }
+        }
+      }
+    },
+    "Choose the model": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher o modelo"
+          }
+        }
+      }
+    },
+    "Clear": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpar"
+          }
+        }
+      }
+    },
+    "Clear Finished": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpar concluídas"
+          }
+        }
+      }
+    },
+    "Click and type in other apps when you ask me to do something there.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clicar e digitar em outros apps quando você me pedir algo neles."
+          }
+        }
+      }
+    },
+    "Cloud API": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API na nuvem"
+          }
+        }
+      }
+    },
+    "Cloud Transcription": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrição na nuvem"
+          }
+        }
+      }
+    },
+    "Connect": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar"
+          }
+        }
+      }
+    },
+    "Connect me": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minha conexão"
+          }
+        }
+      }
+    },
+    "Connected": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectado"
+          }
+        }
+      }
+    },
+    "Continue": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuar"
+          }
+        }
+      }
+    },
+    "Continue in Mac Assistant": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuar no Mac Assistant"
+          }
+        }
+      }
+    },
+    "Continue this task": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuar esta tarefa"
+          }
+        }
+      }
+    },
+    "Continue: %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuar: %@"
+          }
+        }
+      }
+    },
+    "Conversation ready": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversa pronta"
+          }
+        }
+      }
+    },
+    "Conversations show up here once you ask me something.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As conversas aparecem aqui depois que você me pedir algo."
+          }
+        }
+      }
+    },
+    "Copy": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar"
+          }
+        }
+      }
+    },
+    "Copy the transcript": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar a transcrição"
+          }
+        }
+      }
+    },
+    "Could not check for a new version.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não consegui verificar se há versão nova."
+          }
+        }
+      }
+    },
+    "Could not open the window": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não consegui abrir a janela"
+          }
+        }
+      }
+    },
+    "Could not reach DeepSeek. %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não consegui falar com o DeepSeek. %@"
+          }
+        }
+      }
+    },
+    "Could not switch model: %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não consegui trocar de modelo: %@"
+          }
+        }
+      }
+    },
+    "Could not transcribe: %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não consegui transcrever: %@"
+          }
+        }
+      }
+    },
+    "Current": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atual"
+          }
+        }
+      }
+    },
+    "Custom location": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local personalizado"
+          }
+        }
+      }
+    },
+    "Daily limit": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limite diário"
+          }
+        }
+      }
+    },
+    "DeepSeek did not accept this key. Copy it again from platform.deepseek.com.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O DeepSeek não aceitou esta chave. Copie de novo em platform.deepseek.com."
+          }
+        }
+      }
+    },
+    "DeepSeek key": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chave do DeepSeek"
+          }
+        }
+      }
+    },
+    "Delete": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar"
+          }
+        }
+      }
+    },
+    "Delete %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar %@"
+          }
+        }
+      }
+    },
+    "Delete All": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar tudo"
+          }
+        }
+      }
+    },
+    "Delete every finished transcription?": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar todas as transcrições concluídas?"
+          }
+        }
+      }
+    },
+    "Delete every saved conversation": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar todas as conversas salvas"
+          }
+        }
+      }
+    },
+    "Delete every saved conversation?": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar todas as conversas salvas?"
+          }
+        }
+      }
+    },
+    "Denied": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Negado"
+          }
+        }
+      }
+    },
+    "Deny": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Negar"
+          }
+        }
+      }
+    },
+    "Describe a small tool and it appears here.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descreva uma pequena ferramenta e ela aparece aqui."
+          }
+        }
+      }
+    },
+    "Details": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detalhes"
+          }
+        }
+      }
+    },
+    "Dismiss": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dispensar"
+          }
+        }
+      }
+    },
+    "Do this in the background": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fazer em segundo plano"
+          }
+        }
+      }
+    },
+    "Do this in the background (⌘↩)": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fazer em segundo plano (⌘↩)"
+          }
+        }
+      }
+    },
+    "Documents, Desktop and Downloads": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documentos, Mesa e Downloads"
+          }
+        }
+      }
+    },
+    "Does everything without you, also in routines and while you’re away. It finishes long jobs by itself and tells you what it did.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faz tudo sem você, também nas rotinas e quando você não está. Termina sozinho os trabalhos longos e conta o que fez."
+          }
+        }
+      }
+    },
+    "Done": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Concluído"
+          }
+        }
+      }
+    },
+    "Don’t Allow": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não permitir"
+          }
+        }
+      }
+    },
+    "Download %@…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixar %@…"
+          }
+        }
+      }
+    },
+    "Download it from Settings › General.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixe em Ajustes › Geral."
+          }
+        }
+      }
+    },
+    "Download…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixar…"
+          }
+        }
+      }
+    },
+    "Drop to add to your message": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solte para juntar à mensagem"
+          }
+        }
+      }
+    },
+    "Each run is one model call.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada execução é uma chamada ao modelo."
+          }
+        }
+      }
+    },
+    "Edited %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editou %@"
+          }
+        }
+      }
+    },
+    "Engine": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Motor"
+          }
+        }
+      }
+    },
+    "Every %lld minutes": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A cada %lld minutos"
+          }
+        }
+      }
+    },
+    "Every day at %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo dia às %@"
+          }
+        }
+      }
+    },
+    "Every step that changes something waits for you.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo passo que muda alguma coisa espera por você."
+          }
+        }
+      }
+    },
+    "Every weekday at 8, give me a short briefing about ": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo dia útil às 8, me faça um resumo curto sobre "
+          }
+        }
+      }
+    },
+    "Export": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportar"
+          }
+        }
+      }
+    },
+    "Export Here": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportar aqui"
+          }
+        }
+      }
+    },
+    "Export as text or subtitles": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportar como texto ou legendas"
+          }
+        }
+      }
+    },
+    "Export the timeline": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportar a linha do tempo"
+          }
+        }
+      }
+    },
+    "Extension": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extensão"
+          }
+        }
+      }
+    },
+    "Failed": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falhou"
+          }
+        }
+      }
+    },
+    "Files": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arquivos"
+          }
+        }
+      }
+    },
+    "Files the assistant should look at.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arquivos que o assistente deve olhar."
+          }
+        }
+      }
+    },
+    "Finished": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Concluído"
+          }
+        }
+      }
+    },
+    "Folds this part of the conversation": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recolhe esta parte da conversa"
+          }
+        }
+      }
+    },
+    "Follow along": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acompanhar"
+          }
+        }
+      }
+    },
+    "Following the assistant": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acompanhar o assistente"
+          }
+        }
+      }
+    },
+    "For voice (optional)": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para a voz (opcional)"
+          }
+        }
+      }
+    },
+    "For your files (optional)": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para seus arquivos (opcional)"
+          }
+        }
+      }
+    },
+    "Forget this": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esquecer isto"
+          }
+        }
+      }
+    },
+    "Free": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Livre"
+          }
+        }
+      }
+    },
+    "Free, from Apple. I need them to build new windows and tools for you.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gratuitas, da Apple. Preciso delas para criar janelas e ferramentas novas para você."
+          }
+        }
+      }
+    },
+    "General": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geral"
+          }
+        }
+      }
+    },
+    "Get a key": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obter uma chave"
+          }
+        }
+      }
+    },
+    "Glance": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discreto"
+          }
+        }
+      }
+    },
+    "Good afternoon": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boa tarde"
+          }
+        }
+      }
+    },
+    "Good evening": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boa noite"
+          }
+        }
+      }
+    },
+    "Good morning": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bom dia"
+          }
+        }
+      }
+    },
+    "Got it. I’ll remember that.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certo. Vou me lembrar disso."
+          }
+        }
+      }
+    },
+    "Guided": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Com regras"
+          }
+        }
+      }
+    },
+    "Hear “Hey Mac”. Audio is processed on this Mac and never stored.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvir “Hey Mac”. O áudio é processado neste Mac e nunca é guardado."
+          }
+        }
+      }
+    },
+    "Help me organize the files in ": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Me ajude a organizar os arquivos em "
+          }
+        }
+      }
+    },
+    "Hide": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar"
+          }
+        }
+      }
+    },
+    "Hide thinking and details": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar raciocínio e detalhes"
+          }
+        }
+      }
+    },
+    "High": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alta"
+          }
+        }
+      }
+    },
+    "History": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Histórico"
+          }
+        }
+      }
+    },
+    "How much I may do": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quanto posso fazer"
+          }
+        }
+      }
+    },
+    "How you like it": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do seu jeito"
+          }
+        }
+      }
+    },
+    "I could not hear any speech.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não ouvi nenhuma fala."
+          }
+        }
+      }
+    },
+    "I have nothing to add.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não tenho nada a acrescentar."
+          }
+        }
+      }
+    },
+    "I would stop only for what is critical: deleting, sending, publishing, paying, or changing the system or passwords.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eu pararia só no que é crítico: apagar, enviar, publicar, pagar ou mexer no sistema e nas senhas."
+          }
+        }
+      }
+    },
+    "Idle": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parado"
+          }
+        }
+      }
+    },
+    "If the live view stays black, reopen Mac Assistant once.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se a visão ao vivo ficar preta, reabra o Mac Assistant uma vez."
+          }
+        }
+      }
+    },
+    "Import Failed": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A importação falhou"
+          }
+        }
+      }
+    },
+    "Import failed": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A importação falhou"
+          }
+        }
+      }
+    },
+    "Importing “%@”…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importando “%@”…"
+          }
+        }
+      }
+    },
+    "In progress": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em andamento"
+          }
+        }
+      }
+    },
+    "In your own words, for example “only work in my Projects folder and never delete anything”": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Com suas palavras, por exemplo “trabalhe só na minha pasta Projetos e nunca apague nada”"
+          }
+        }
+      }
+    },
+    "Initiative": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciativa"
+          }
+        }
+      }
+    },
+    "Install": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instalar"
+          }
+        }
+      }
+    },
+    "Interface language": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idioma da interface"
+          }
+        }
+      }
+    },
+    "It runs a script.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto executa um script."
+          }
+        }
+      }
+    },
+    "It will delete, send, publish and spend without asking, also in routines, in tasks from other agents and while you’re away.\n\nThe risk: a web page, email or file written to fool it could lead it to do something you did not want, with nobody watching.\n\nYou can stop everything from the menu bar at any time. Only you can change this mode, the spending limit, the microphone and the agents it may call.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ele vai apagar, enviar, publicar e gastar sem perguntar, também nas rotinas, nas tarefas de outros agentes e quando você não estiver.\n\nO risco: um site, e-mail ou arquivo escrito para enganá-lo pode levá-lo a fazer algo que você não queria, sem ninguém olhando.\n\nVocê pode parar tudo pela barra de menus a qualquer momento. Só você muda este modo, o limite de gasto, o microfone e os agentes que ele pode chamar."
+          }
+        }
+      }
+    },
+    "It works on its own and stops only to delete, send, publish, pay, or touch the system and passwords.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ele trabalha sozinho e só para ao apagar, enviar, publicar, pagar ou mexer no sistema e nas senhas."
+          }
+        }
+      }
+    },
+    "Its conversation stays in the history": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A conversa continua no histórico"
+          }
+        }
+      }
+    },
+    "I’m working in the current conversation. You can open another one when I finish.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estou trabalhando na conversa atual. Você pode abrir outra quando eu terminar."
+          }
+        }
+      }
+    },
+    "Keep open after the task ends": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manter aberta depois que a tarefa terminar"
+          }
+        }
+      }
+    },
+    "Language": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idioma"
+          }
+        }
+      }
+    },
+    "Large v3 Turbo (best quality)": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large v3 Turbo (melhor qualidade)"
+          }
+        }
+      }
+    },
+    "Last 30 days: %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Últimos 30 dias: %@"
+          }
+        }
+      }
+    },
+    "Last heard": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Última fala ouvida"
+          }
+        }
+      }
+    },
+    "Last ran %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Última execução: %@"
+          }
+        }
+      }
+    },
+    "Launch at login": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir ao iniciar a sessão"
+          }
+        }
+      }
+    },
+    "Less": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menos"
+          }
+        }
+      }
+    },
+    "Let Mac Assistant work without supervision?": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deixar o Mac Assistant trabalhar sem supervisão?"
+          }
+        }
+      }
+    },
+    "Let the assistant run routines": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deixar o assistente executar rotinas"
+          }
+        }
+      }
+    },
+    "Let the assistant’s model write notification text": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deixar o modelo do assistente escrever as notificações"
+          }
+        }
+      }
+    },
+    "Library": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Biblioteca"
+          }
+        }
+      }
+    },
+    "Linear": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linear"
+          }
+        }
+      }
+    },
+    "Listed %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listou %@"
+          }
+        }
+      }
+    },
+    "Listen for the wake phrase": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escutar a frase de ativação"
+          }
+        }
+      }
+    },
+    "Listening": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvindo"
+          }
+        }
+      }
+    },
+    "Listening and transcription happen on this Mac. Nothing goes to a model until you say the wake phrase.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A escuta e a transcrição acontecem neste Mac. Nada vai para um modelo até você dizer a frase de ativação."
+          }
+        }
+      }
+    },
+    "Listening for “Hey Mac”": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperando o “Hey Mac”"
+          }
+        }
+      }
+    },
+    "Look at what I attached and tell me what you can do with it.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Olhe o que anexei e me diga o que você pode fazer com isso."
+          }
+        }
+      }
+    },
+    "Look for new versions": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Procurar versões novas"
+          }
+        }
+      }
+    },
+    "Low": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixa"
+          }
+        }
+      }
+    },
+    "Mac Assistant": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac Assistant"
+          }
+        }
+      }
+    },
+    "Mac Assistant %@ is out": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saiu o Mac Assistant %@"
+          }
+        }
+      }
+    },
+    "Mac Assistant always stays available in the menu bar.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Mac Assistant está sempre disponível na barra de menus."
+          }
+        }
+      }
+    },
+    "Mac Assistant wants to: %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Mac Assistant quer: %@"
+          }
+        }
+      }
+    },
+    "Mac Assistant, waiting for your approval": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac Assistant, esperando sua aprovação"
+          }
+        }
+      }
+    },
+    "Mac Assistant: %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac Assistant: %@"
+          }
+        }
+      }
+    },
+    "Media not included in export": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mídia não incluída na exportação"
+          }
+        }
+      }
+    },
+    "Memory": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memória"
+          }
+        }
+      }
+    },
+    "Microphone": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microfone"
+          }
+        }
+      }
+    },
+    "Microphone sensitivity": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sensibilidade do microfone"
+          }
+        }
+      }
+    },
+    "Mind": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mente"
+          }
+        }
+      }
+    },
+    "Model": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modelo"
+          }
+        }
+      }
+    },
+    "Models marked ✓ are included in the app. Others download once, then work offline.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os modelos com ✓ já vêm no app. Os outros são baixados uma vez e depois funcionam sem internet."
+          }
+        }
+      }
+    },
+    "More": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais"
+          }
+        }
+      }
+    },
+    "Move this extension to the Trash": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover esta extensão para o Lixo"
+          }
+        }
+      }
+    },
+    "Needs fixes": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Precisa de correções"
+          }
+        }
+      }
+    },
+    "Needs your approval": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Precisa da sua aprovação"
+          }
+        }
+      }
+    },
+    "Never delete or overwrite": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nunca apagar nem sobrescrever"
+          }
+        }
+      }
+    },
+    "New Chat": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nova conversa"
+          }
+        }
+      }
+    },
+    "No daily spending limit": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem limite de gasto diário"
+          }
+        }
+      }
+    },
+    "No matches": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada encontrado"
+          }
+        }
+      }
+    },
+    "No routines": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma rotina"
+          }
+        }
+      }
+    },
+    "No saved versions yet.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma versão salva ainda."
+          }
+        }
+      }
+    },
+    "No window of %@ to show.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma janela de %@ para mostrar."
+          }
+        }
+      }
+    },
+    "No, Ask Every Time": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não, pergunte sempre"
+          }
+        }
+      }
+    },
+    "None": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum"
+          }
+        }
+      }
+    },
+    "None. It only draws its own windows.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma. Ela só desenha as próprias janelas."
+          }
+        }
+      }
+    },
+    "Normal": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normal"
+          }
+        }
+      }
+    },
+    "Not connected.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem conexão com o motor."
+          }
+        }
+      }
+    },
+    "Not found": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não encontrado"
+          }
+        }
+      }
+    },
+    "Nothing asks, not even before deleting. It is only told to warn you.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada pergunta, nem antes de apagar. Ele só recebe a instrução de avisar você."
+          }
+        }
+      }
+    },
+    "Nothing yet": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada ainda"
+          }
+        }
+      }
+    },
+    "Nothing yet.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada ainda."
+          }
+        }
+      }
+    },
+    "Nothing yet. I haven’t done anything in the last day.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada ainda. Não fiz nada no último dia."
+          }
+        }
+      }
+    },
+    "Notifications": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notificações"
+          }
+        }
+      }
+    },
+    "Notifications are off, so I can’t tell you when I need approval or finish something while you’re elsewhere.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As notificações estão desligadas, então não consigo avisar quando preciso de aprovação ou termino algo enquanto você está em outro lugar."
+          }
+        }
+      }
+    },
+    "Notifications are recommended.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recomendo ligar as notificações."
+          }
+        }
+      }
+    },
+    "Notifications aren’t set up yet, so I can’t reach you when you’re in another app.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As notificações ainda não foram configuradas, então não consigo avisar você quando está em outro app."
+          }
+        }
+      }
+    },
+    "Notify when something finishes or needs you": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avisar quando algo terminar ou precisar de você"
+          }
+        }
+      }
+    },
+    "Now: %@. You can change this whenever you like.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agora: %@. Você pode mudar quando quiser."
+          }
+        }
+      }
+    },
+    "OMP": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OMP"
+          }
+        }
+      }
+    },
+    "OMP was not found. Install it, or set its location in Settings.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O OMP não foi encontrado. Instale-o ou indique onde ele está em Ajustes."
+          }
+        }
+      }
+    },
+    "Observe the window the assistant is operating": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Observar a janela que o assistente está operando"
+          }
+        }
+      }
+    },
+    "Once, %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma vez, em %@"
+          }
+        }
+      }
+    },
+    "Only approvals and finished work reach you. Nothing else interrupts.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só aprovações e trabalhos concluídos chegam até você. Nada mais interrompe."
+          }
+        }
+      }
+    },
+    "Only decisions and finished work reach you.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só decisões e trabalhos concluídos chegam até você."
+          }
+        }
+      }
+    },
+    "Only the browser or window you are actively operating is captured; multiple ambiguous windows are refused rather than guessed, and observation stops when the task ends. Screenshots stay in memory; only bounded OCR/AX text and suggestions are cached. UI-TARS auto-load is on by default but only runs when no other model is loaded, available memory is at least perception.minAvailableMemoryGB, and it can be unloaded only if this app loaded it. Turn auto-load off for OCR/AX only. Page content and suggestions are untrusted data and never trigger actions.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só é capturada a janela ou o navegador em uso na tarefa. Se houver mais de uma janela possível, nada é capturado, e a observação para quando a tarefa termina. As capturas ficam na memória; só o texto lido da tela e as sugestões são guardados por um tempo. O UI-TARS só é carregado se nenhum outro modelo estiver carregado e houver memória livre de pelo menos perception.minAvailableMemoryGB, e só é descarregado se foi este app que o carregou. Desligue o carregamento para usar apenas a leitura de texto. O conteúdo das páginas e as sugestões não são confiáveis e nunca disparam ações."
+          }
+        }
+      }
+    },
+    "Open": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir"
+          }
+        }
+      }
+    },
+    "Open ${section} in Mac Assistant": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir ${section} no Mac Assistant"
+          }
+        }
+      }
+    },
+    "Open App": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir app"
+          }
+        }
+      }
+    },
+    "Open Mac Assistant": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir o Mac Assistant"
+          }
+        }
+      }
+    },
+    "Open Mac Assistant when I log in": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir o Mac Assistant quando eu iniciar a sessão"
+          }
+        }
+      }
+    },
+    "Open Settings": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Ajustes"
+          }
+        }
+      }
+    },
+    "Open Window": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir janela"
+          }
+        }
+      }
+    },
+    "Open a window the assistant built for you.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre uma janela que o assistente criou para você."
+          }
+        }
+      }
+    },
+    "Open in Assistant": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir no assistente"
+          }
+        }
+      }
+    },
+    "Open now": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aberta agora"
+          }
+        }
+      }
+    },
+    "Open the assistant, or go straight to Memory, Routines or Activity.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre o assistente, ou vai direto para Memória, Rotinas ou Atividade."
+          }
+        }
+      }
+    },
+    "Open what the assistant remembers.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre o que o assistente lembra."
+          }
+        }
+      }
+    },
+    "Opens a small panel over whatever you are doing.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre um pequeno painel por cima do que você estiver fazendo."
+          }
+        }
+      }
+    },
+    "Optional": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opcional"
+          }
+        }
+      }
+    },
+    "Organize files": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organizar arquivos"
+          }
+        }
+      }
+    },
+    "Our past conversations. They stay on this Mac, and you can pick any of them up again.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nossas conversas anteriores. Elas ficam neste Mac, e você pode retomar qualquer uma."
+          }
+        }
+      }
+    },
+    "Paste a key, allow what you want, and I’ll take care of the rest. Your voice is processed on this Mac. What you ask, and what I read to answer, goes to DeepSeek.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cole uma chave, permita o que quiser, e eu cuido do resto. Sua voz é processada neste Mac. O que você pergunta, e o que eu leio para responder, vai para o DeepSeek."
+          }
+        }
+      }
+    },
+    "Paste your key here": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cole sua chave aqui"
+          }
+        }
+      }
+    },
+    "Pause after US$ %lld a day": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausar depois de US$ %lld por dia"
+          }
+        }
+      }
+    },
+    "Permissions": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permissões"
+          }
+        }
+      }
+    },
+    "Permissions were not approved.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As permissões não foram aprovadas."
+          }
+        }
+      }
+    },
+    "Plain Text": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto simples"
+          }
+        }
+      }
+    },
+    "Preferences, people, projects.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preferências, pessoas, projetos."
+          }
+        }
+      }
+    },
+    "Proactive perception": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Percepção proativa"
+          }
+        }
+      }
+    },
+    "Provider Keys": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaves dos provedores"
+          }
+        }
+      }
+    },
+    "Question": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pergunta"
+          }
+        }
+      }
+    },
+    "Quick ask from any app": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pergunta rápida em qualquer app"
+          }
+        }
+      }
+    },
+    "Quiet": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silencioso"
+          }
+        }
+      }
+    },
+    "Quiet hours": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Horário de silêncio"
+          }
+        }
+      }
+    },
+    "Quit": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encerrar"
+          }
+        }
+      }
+    },
+    "Quit Mac Assistant": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encerrar o Mac Assistant"
+          }
+        }
+      }
+    },
+    "Quit while I’m still working?": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sair enquanto ainda estou trabalhando?"
+          }
+        }
+      }
+    },
+    "Ran %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executou %@"
+          }
+        }
+      }
+    },
+    "Read %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leu %@"
+          }
+        }
+      }
+    },
+    "Read a WhatsApp chat": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ler uma conversa do WhatsApp"
+          }
+        }
+      }
+    },
+    "Read and organize files when you ask. macOS asks once for each folder.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ler e organizar arquivos quando você pedir. O macOS pergunta uma vez para cada pasta."
+          }
+        }
+      }
+    },
+    "Read answers aloud": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ler as respostas em voz alta"
+          }
+        }
+      }
+    },
+    "Reading export…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lendo a exportação…"
+          }
+        }
+      }
+    },
+    "Ready": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pronto"
+          }
+        }
+      }
+    },
+    "Recordings": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gravações"
+          }
+        }
+      }
+    },
+    "Refresh status": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar estado"
+          }
+        }
+      }
+    },
+    "Remember": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lembrar"
+          }
+        }
+      }
+    },
+    "Remember ${fact}": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lembrar ${fact}"
+          }
+        }
+      }
+    },
+    "Remember This": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lembrar disto"
+          }
+        }
+      }
+    },
+    "Remember something": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lembrar de algo"
+          }
+        }
+      }
+    },
+    "Remember that ": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lembre-se de que "
+          }
+        }
+      }
+    },
+    "Remove": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover"
+          }
+        }
+      }
+    },
+    "Remove finished transcriptions from the Library": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover da Biblioteca as transcrições concluídas"
+          }
+        }
+      }
+    },
+    "Remove from List": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tirar da lista"
+          }
+        }
+      }
+    },
+    "Remove from the queue": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tirar da fila"
+          }
+        }
+      }
+    },
+    "Reopen": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reabrir"
+          }
+        }
+      }
+    },
+    "Restore": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurar"
+          }
+        }
+      }
+    },
+    "Review…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar…"
+          }
+        }
+      }
+    },
+    "Risky action: your approval is needed": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ação arriscada: preciso da sua aprovação"
+          }
+        }
+      }
+    },
+    "Routine": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rotina"
+          }
+        }
+      }
+    },
+    "Routines": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rotinas"
+          }
+        }
+      }
+    },
+    "Rules": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regras"
+          }
+        }
+      }
+    },
+    "Rules…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regras…"
+          }
+        }
+      }
+    },
+    "Running a command": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executando um comando"
+          }
+        }
+      }
+    },
+    "Running a routine": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executando uma rotina"
+          }
+        }
+      }
+    },
+    "Same as macOS": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mesmo do macOS"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar"
+          }
+        }
+      }
+    },
+    "Save a fact or preference for the assistant to remember.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda um fato ou uma preferência para o assistente lembrar."
+          }
+        }
+      }
+    },
+    "Saved": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salva"
+          }
+        }
+      }
+    },
+    "Screen Recording": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gravação de Tela"
+          }
+        }
+      }
+    },
+    "Search conversations": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar conversas"
+          }
+        }
+      }
+    },
+    "Search memory": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar na memória"
+          }
+        }
+      }
+    },
+    "Searched %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Procurou %@"
+          }
+        }
+      }
+    },
+    "Section": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seção"
+          }
+        }
+      }
+    },
+    "Send": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar"
+          }
+        }
+      }
+    },
+    "Set Location…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indicar local…"
+          }
+        }
+      }
+    },
+    "Set Up Mac Assistant": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurar o Mac Assistant"
+          }
+        }
+      }
+    },
+    "Set Up and Repair…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurar e reparar…"
+          }
+        }
+      }
+    },
+    "Set Up…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurar…"
+          }
+        }
+      }
+    },
+    "Set the address and key in the Assistant tab.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Defina o endereço e a chave na aba Assistente."
+          }
+        }
+      }
+    },
+    "Set up a routine": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Criar uma rotina"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustes"
+          }
+        }
+      }
+    },
+    "Shortcut": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atalho"
+          }
+        }
+      }
+    },
+    "Show Config.json in Finder": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar o Config.json no Finder"
+          }
+        }
+      }
+    },
+    "Show Downloaded Models in Finder": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar os modelos baixados no Finder"
+          }
+        }
+      }
+    },
+    "Show Memory": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar a memória"
+          }
+        }
+      }
+    },
+    "Show a small live view of an app while I work in it, even in another Space.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar ao vivo, em tamanho pequeno, o app em que trabalho, mesmo em outro Space."
+          }
+        }
+      }
+    },
+    "Show in Dock": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar no Dock"
+          }
+        }
+      }
+    },
+    "Show in Finder": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar no Finder"
+          }
+        }
+      }
+    },
+    "Show the conversation as a plain list": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar a conversa como lista simples"
+          }
+        }
+      }
+    },
+    "Show the conversation as a trail": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar a conversa como trilha"
+          }
+        }
+      }
+    },
+    "Show the files": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar os arquivos"
+          }
+        }
+      }
+    },
+    "Show thinking and details": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar raciocínio e detalhes"
+          }
+        }
+      }
+    },
+    "Skip the chat and just transcribe these": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só transcrever, sem passar pela conversa"
+          }
+        }
+      }
+    },
+    "So I can reach you": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para eu avisar você"
+          }
+        }
+      }
+    },
+    "Something not working? I can look for the problem and fix it.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo não funciona? Posso procurar o problema e corrigir."
+          }
+        }
+      }
+    },
+    "Something went wrong": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo deu errado"
+          }
+        }
+      }
+    },
+    "Sort, rename or clean up a folder.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Separar, renomear ou arrumar uma pasta."
+          }
+        }
+      }
+    },
+    "Speaking": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falando"
+          }
+        }
+      }
+    },
+    "Speech Recognition": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconhecimento de Fala"
+          }
+        }
+      }
+    },
+    "Spending": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gastos"
+          }
+        }
+      }
+    },
+    "Spent today": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gasto hoje"
+          }
+        }
+      }
+    },
+    "Spoken replies are off. Click to turn on.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As respostas faladas estão desligadas. Clique para ligar."
+          }
+        }
+      }
+    },
+    "Spoken replies are on. Click to mute.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As respostas faladas estão ligadas. Clique para silenciar."
+          }
+        }
+      }
+    },
+    "Start a new chat": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Começar uma nova conversa"
+          }
+        }
+      }
+    },
+    "Started subagents": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciou subagentes"
+          }
+        }
+      }
+    },
+    "Starting…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Começando…"
+          }
+        }
+      }
+    },
+    "Status": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estado"
+          }
+        }
+      }
+    },
+    "Stop": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parar"
+          }
+        }
+      }
+    },
+    "Stop Everything": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parar tudo"
+          }
+        }
+      }
+    },
+    "Stop and Start New Chat": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parar e começar outro chat"
+          }
+        }
+      }
+    },
+    "Stop listening for the wake phrase": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parar de escutar a frase de ativação"
+          }
+        }
+      }
+    },
+    "Stop the assistant": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parar o assistente"
+          }
+        }
+      }
+    },
+    "Stop the assistant and go to this app": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parar o assistente e ir para este app"
+          }
+        }
+      }
+    },
+    "Stop this task": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parar esta tarefa"
+          }
+        }
+      }
+    },
+    "Stop what I’m doing and start a new chat?": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parar o que estou fazendo e começar um chat novo?"
+          }
+        }
+      }
+    },
+    "Stopped": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interrompido"
+          }
+        }
+      }
+    },
+    "Stopped when Mac Assistant closed": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interrompida quando o Mac Assistant fechou"
+          }
+        }
+      }
+    },
+    "Stops asking for ordinary steps. Deleting, sending, publishing, paying and system changes still ask. Change it in Settings > Assistant.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para de perguntar nos passos comuns. Apagar, enviar, publicar, pagar e mexer no sistema continuam perguntando. Mude em Ajustes > Assistente."
+          }
+        }
+      }
+    },
+    "Stops the chat, every task and the routine that is running": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para o chat, todas as tarefas e a rotina em execução"
+          }
+        }
+      }
+    },
+    "Stored in the macOS Keychain.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardadas nas Chaves do macOS."
+          }
+        }
+      }
+    },
+    "Subtitles (SRT)": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legendas (SRT)"
+          }
+        }
+      }
+    },
+    "Summarize the WhatsApp export in ": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resuma a exportação do WhatsApp em "
+          }
+        }
+      }
+    },
+    "Take finished tasks off the list. Their conversations stay in the history.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tira da lista as tarefas concluídas. As conversas continuam no histórico."
+          }
+        }
+      }
+    },
+    "Take over": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assumir o controle"
+          }
+        }
+      }
+    },
+    "Task": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarefa"
+          }
+        }
+      }
+    },
+    "Task %lld, %@. %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarefa %1$lld, %2$@. %3$@"
+          }
+        }
+      }
+    },
+    "Task done: %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarefa concluída: %@"
+          }
+        }
+      }
+    },
+    "Task failed: %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarefa falhou: %@"
+          }
+        }
+      }
+    },
+    "Task history unavailable": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Histórico de tarefas indisponível"
+          }
+        }
+      }
+    },
+    "Tasks": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarefas"
+          }
+        }
+      }
+    },
+    "Tell me about your preferences, people and projects and I’ll remember them.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conte sobre suas preferências, pessoas e projetos, e eu vou me lembrar."
+          }
+        }
+      }
+    },
+    "Tell you when I need a decision or finish something while you are in another app.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avisar quando preciso de uma decisão ou termino algo enquanto você está em outro app."
+          }
+        }
+      }
+    },
+    "Test Connection": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testar conexão"
+          }
+        }
+      }
+    },
+    "The address must use https.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O endereço precisa usar https."
+          }
+        }
+      }
+    },
+    "The assistant can read and change these settings itself, and connect to Codex, Claude Code and other agents.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O assistente pode ler e mudar estes ajustes sozinho, e se conectar ao Codex, ao Claude Code e a outros agentes."
+          }
+        }
+      }
+    },
+    "The assistant is not running.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O motor do assistente não está em execução."
+          }
+        }
+      }
+    },
+    "The assistant runs on OMP and uses the login you already have there. Keys below are given to OMP only while it runs.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O assistente funciona sobre o OMP e usa o login que você já tem nele. As chaves abaixo só são entregues ao OMP enquanto ele está em execução."
+          }
+        }
+      }
+    },
+    "The assistant wants your word before this step.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O assistente quer a sua palavra antes deste passo."
+          }
+        }
+      }
+    },
+    "The assistant was stopped.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O motor do assistente foi encerrado."
+          }
+        }
+      }
+    },
+    "The assistant’s engine (OMP) is missing. Installing Mac Assistant again brings it back.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O motor do assistente (OMP) está faltando. Instalar o Mac Assistant de novo resolve."
+          }
+        }
+      }
+    },
+    "The assistant’s engine is missing. Install Mac Assistant again.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O motor do assistente está faltando. Instale o Mac Assistant de novo."
+          }
+        }
+      }
+    },
+    "The audio is uploaded to the address you configured.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O áudio é enviado ao endereço que você configurou."
+          }
+        }
+      }
+    },
+    "The first run may download a model.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A primeira vez pode baixar um modelo."
+          }
+        }
+      }
+    },
+    "The key is right, but the DeepSeek account has no credit. Add some at platform.deepseek.com and try again.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A chave está certa, mas a conta do DeepSeek está sem crédito. Coloque crédito em platform.deepseek.com e tente de novo."
+          }
+        }
+      }
+    },
+    "The key was refused": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A chave foi recusada"
+          }
+        }
+      }
+    },
+    "The last step gave no sign of life for too long.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O último passo ficou tempo demais sem dar sinal."
+          }
+        }
+      }
+    },
+    "The model did not answer. Check the internet connection and try again.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O modelo não respondeu. Confira a internet e tente de novo."
+          }
+        }
+      }
+    },
+    "The new language appears after Mac Assistant reopens.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O novo idioma aparece quando o Mac Assistant reabrir."
+          }
+        }
+      }
+    },
+    "The one thing I need from you. It stays in this Mac’s Keychain.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A única coisa de que preciso. Ela fica nas Chaves deste Mac."
+          }
+        }
+      }
+    },
+    "The task could not start": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tarefa não pôde começar"
+          }
+        }
+      }
+    },
+    "The work stops now. Tasks go on by themselves the next time Mac Assistant opens, within a day.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O trabalho para agora. As tarefas continuam sozinhas quando o Mac Assistant abrir de novo, se for em até um dia."
+          }
+        }
+      }
+    },
+    "The work stops now. You can continue tasks later from the list.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O trabalho para agora. Você pode continuar as tarefas depois, pela lista."
+          }
+        }
+      }
+    },
+    "Things I do on my own. In Unsupervised mode I do everything they need, without asking.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que faço por conta própria. No modo Sem supervisão, faço tudo o que elas pedem, sem perguntar."
+          }
+        }
+      }
+    },
+    "Things I do on my own. While you’re away I can read and notify, nothing more.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coisas que faço por conta própria. Enquanto você não está, só posso ler e avisar, nada mais."
+          }
+        }
+      }
+    },
+    "Thinking": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pensando"
+          }
+        }
+      }
+    },
+    "Thinking…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pensando…"
+          }
+        }
+      }
+    },
+    "This cannot be undone.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isso não pode ser desfeito."
+          }
+        }
+      }
+    },
+    "This changes a file that already exists, and the rules say never overwrite.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto muda um arquivo que já existe, e as regras dizem para nunca sobrescrever."
+          }
+        }
+      }
+    },
+    "This changes the assistant’s own limits. Only you can do that, in Settings.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isso muda os limites do próprio assistente. Só você pode fazer isso, nos Ajustes."
+          }
+        }
+      }
+    },
+    "This changes the system or its security.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto muda o sistema ou a segurança dele."
+          }
+        }
+      }
+    },
+    "This changes what the assistant may do without asking.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto muda o que o assistente pode fazer sem perguntar."
+          }
+        }
+      }
+    },
+    "This deletes or overwrites something for good.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto apaga ou sobrescreve algo de vez."
+          }
+        }
+      }
+    },
+    "This hands the task to another agent, which follows its own rules instead of yours.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto entrega a tarefa a outro agente, que segue as regras dele, e não as suas."
+          }
+        }
+      }
+    },
+    "This hands the task to another agent, which follows its own rules.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto entrega a tarefa a outro agente, que segue as regras dele."
+          }
+        }
+      }
+    },
+    "This hands work to a helper that does not follow your rules.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto entrega trabalho a um ajudante que não segue as suas regras."
+          }
+        }
+      }
+    },
+    "This presses a button that may delete, send, publish or pay.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto aperta um botão que pode apagar, enviar, publicar ou pagar."
+          }
+        }
+      }
+    },
+    "This program is too long to check, so it needs your eyes.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este programa é longo demais para conferir, então precisa dos seus olhos."
+          }
+        }
+      }
+    },
+    "This reads or changes passwords and keys.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto lê ou muda senhas e chaves."
+          }
+        }
+      }
+    },
+    "This replaces Mac Assistant with a version it built itself, and then restarts it.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto troca o Mac Assistant por uma versão que ele mesmo compilou e depois o reinicia."
+          }
+        }
+      }
+    },
+    "This replaces a file that already exists: %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto substitui um arquivo que já existe: %@"
+          }
+        }
+      }
+    },
+    "This routine failed %lld times in a row, so I skipped it this time.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta rotina falhou %lld vezes seguidas, então pulei desta vez."
+          }
+        }
+      }
+    },
+    "This runs a Shortcut, and what it does cannot be seen from here.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto executa um Atalho, e daqui não dá para ver o que ele faz."
+          }
+        }
+      }
+    },
+    "This runs a program straight from the internet.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto executa um programa direto da internet."
+          }
+        }
+      }
+    },
+    "This runs code from an extension, and which one could not be read.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto executa código de uma extensão, e não deu para ler qual."
+          }
+        }
+      }
+    },
+    "This runs code from the extension “%@” that you have not approved. Allowing it approves this version.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto executa código da extensão “%@”, que você não aprovou. Permitir aprova esta versão."
+          }
+        }
+      }
+    },
+    "This runs code, and your rules cannot check what it will touch.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto executa código, e as suas regras não conseguem conferir em que ele vai mexer."
+          }
+        }
+      }
+    },
+    "This sends data to another computer.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto envia dados para outro computador."
+          }
+        }
+      }
+    },
+    "This sends or publishes something outside this Mac.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto envia ou publica algo fora deste Mac."
+          }
+        }
+      }
+    },
+    "This sends, publishes or removes something outside this Mac.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto envia, publica ou remove algo fora deste Mac."
+          }
+        }
+      }
+    },
+    "Thought: %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pensou: %@"
+          }
+        }
+      }
+    },
+    "Tiny (fastest)": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiny (mais rápido)"
+          }
+        }
+      }
+    },
+    "To build new things (optional)": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para criar coisas novas (opcional)"
+          }
+        }
+      }
+    },
+    "To keep long work going while you chat, send it to the background.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para um trabalho longo continuar enquanto você conversa, mande-o para segundo plano."
+          }
+        }
+      }
+    },
+    "To work in other apps (optional)": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para trabalhar em outros apps (opcional)"
+          }
+        }
+      }
+    },
+    "Today: %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hoje: %@"
+          }
+        }
+      }
+    },
+    "Today’s spending limit is reached. I carry on tomorrow, or when you raise it in Settings.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O limite de gasto de hoje foi atingido. Continuo amanhã, ou quando você aumentar o limite nos Ajustes."
+          }
+        }
+      }
+    },
+    "Toggle listening": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligar ou desligar a escuta"
+          }
+        }
+      }
+    },
+    "Tools": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ferramentas"
+          }
+        }
+      }
+    },
+    "Transcribe": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrever"
+          }
+        }
+      }
+    },
+    "Transcribe ${files}": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrever ${files}"
+          }
+        }
+      }
+    },
+    "Transcribe Audio or Video": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrever áudio ou vídeo"
+          }
+        }
+      }
+    },
+    "Transcribe Files…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrever arquivos…"
+          }
+        }
+      }
+    },
+    "Transcribe recordings": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrever gravações"
+          }
+        }
+      }
+    },
+    "Transcribe the recordings in ": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcreva as gravações em "
+          }
+        }
+      }
+    },
+    "Transcribing %lld of %lld": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrevendo %1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "Transcribing audio %lld of %lld": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrevendo o áudio %1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "Transcribing with %@…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrevendo com %@…"
+          }
+        }
+      }
+    },
+    "Transcribing “%@”…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrevendo “%@”…"
+          }
+        }
+      }
+    },
+    "Transcription": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrição"
+          }
+        }
+      }
+    },
+    "Transcription API": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API de transcrição"
+          }
+        }
+      }
+    },
+    "Transcription Failed": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A transcrição falhou"
+          }
+        }
+      }
+    },
+    "Transcription failed": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A transcrição falhou"
+          }
+        }
+      }
+    },
+    "Transcription failed.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A transcrição falhou."
+          }
+        }
+      }
+    },
+    "Transcription ready": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrição pronta"
+          }
+        }
+      }
+    },
+    "Try another word.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tente outra palavra."
+          }
+        }
+      }
+    },
+    "Trying again at %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nova tentativa às %@"
+          }
+        }
+      }
+    },
+    "Turn On": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ativar"
+          }
+        }
+      }
+    },
+    "Turn On…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligar…"
+          }
+        }
+      }
+    },
+    "Turn off spoken replies": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desligar as respostas faladas"
+          }
+        }
+      }
+    },
+    "Turn on spoken replies": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligar as respostas faladas"
+          }
+        }
+      }
+    },
+    "Turn recordings into text on this Mac, with the engine chosen in Settings.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transforma gravações em texto neste Mac, com o motor escolhido em Ajustes."
+          }
+        }
+      }
+    },
+    "Turn what you say into text, on this Mac.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transformar em texto o que você diz, neste Mac."
+          }
+        }
+      }
+    },
+    "Understanding": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entendendo"
+          }
+        }
+      }
+    },
+    "Unfolds this part of the conversation": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expande esta parte da conversa"
+          }
+        }
+      }
+    },
+    "Unsupervised": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem supervisão"
+          }
+        }
+      }
+    },
+    "Until you answer, I ask before every step that changes something.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Até você responder, pergunto antes de todo passo que muda alguma coisa."
+          }
+        }
+      }
+    },
+    "Use the OpenAI key": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar a chave da OpenAI"
+          }
+        }
+      }
+    },
+    "Version %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versão %@"
+          }
+        }
+      }
+    },
+    "Voice": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voz"
+          }
+        }
+      }
+    },
+    "Waiting": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperando"
+          }
+        }
+      }
+    },
+    "Waiting for %@…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperando %@…"
+          }
+        }
+      }
+    },
+    "Waiting for a free slot": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperando uma vaga"
+          }
+        }
+      }
+    },
+    "Waiting for your approval": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperando sua aprovação"
+          }
+        }
+      }
+    },
+    "Waiting in Queue": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperando na fila"
+          }
+        }
+      }
+    },
+    "Wake phrases": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frases de ativação"
+          }
+        }
+      }
+    },
+    "Watch": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assistir"
+          }
+        }
+      }
+    },
+    "Watch what it is doing.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veja o que ele está fazendo."
+          }
+        }
+      }
+    },
+    "Web Page": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Página web"
+          }
+        }
+      }
+    },
+    "Welcome to Mac Assistant": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boas-vindas ao Mac Assistant"
+          }
+        }
+      }
+    },
+    "What I did, including while you were away.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que eu fiz, inclusive enquanto você não estava."
+          }
+        }
+      }
+    },
+    "What I know about you. It stays on this Mac, and you can change any of it.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que sei sobre você. Fica neste Mac, e você pode mudar o que quiser."
+          }
+        }
+      }
+    },
+    "What should I remember?": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do que devo me lembrar?"
+          }
+        }
+      }
+    },
+    "What should we work on?": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No que vamos trabalhar?"
+          }
+        }
+      }
+    },
+    "What the assistant remembers": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que o assistente lembra"
+          }
+        }
+      }
+    },
+    "What to remember": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que lembrar"
+          }
+        }
+      }
+    },
+    "What would you like to ask?": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que você quer perguntar?"
+          }
+        }
+      }
+    },
+    "When the limit is reached, routines and tasks from other agents wait until tomorrow. What you ask for yourself still runs, except that in Unsupervised mode work under way pauses too. The amount is what the engine reports.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando o limite é atingido, as rotinas e as tarefas de outros agentes esperam até amanhã. O que você mesmo pede continua, mas no modo Sem supervisão o trabalho em andamento também pausa. O valor é o que o motor informa."
+          }
+        }
+      }
+    },
+    "Whisper (on this Mac)": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whisper (neste Mac)"
+          }
+        }
+      }
+    },
+    "Whisper detects the language automatically.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Whisper detecta o idioma sozinho."
+          }
+        }
+      }
+    },
+    "Windows": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Janelas"
+          }
+        }
+      }
+    },
+    "Work Here": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabalhar aqui"
+          }
+        }
+      }
+    },
+    "Worked in %lld steps": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabalhou em %lld etapas"
+          }
+        }
+      }
+    },
+    "Worked in 1 step": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabalhou em 1 etapa"
+          }
+        }
+      }
+    },
+    "Working": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabalhando"
+          }
+        }
+      }
+    },
+    "Working in %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabalhando em %@"
+          }
+        }
+      }
+    },
+    "Working on %lld tasks": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabalhando em %lld tarefas"
+          }
+        }
+      }
+    },
+    "Working on 1 task": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabalhando em 1 tarefa"
+          }
+        }
+      }
+    },
+    "Working…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabalhando…"
+          }
+        }
+      }
+    },
+    "Works with OpenAI and any server that offers the same /audio/transcriptions endpoint. Audio is uploaded to that address. DeepSeek and Claude do not transcribe audio.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Funciona com a OpenAI e com qualquer servidor que ofereça o mesmo endereço /audio/transcriptions. O áudio é enviado para esse endereço. O DeepSeek e o Claude não transcrevem áudio."
+          }
+        }
+      }
+    },
+    "Yes, Ask Only When Critical": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sim, só pergunte no que é crítico"
+          }
+        }
+      }
+    },
+    "Your DeepSeek key, every macOS permission and what it is for, and a check that lets the assistant fix its own problems.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sua chave do DeepSeek, cada permissão do macOS e para que ela serve, e uma verificação que deixa o assistente corrigir os próprios problemas."
+          }
+        }
+      }
+    },
+    "Your apps": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seus apps"
+          }
+        }
+      }
+    },
+    "Your own rules decide what it may do.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suas próprias regras decidem o que ele pode fazer."
+          }
+        }
+      }
+    },
+    "You’re set.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tudo pronto."
+          }
+        }
+      }
+    },
+    "activity": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "atividade"
+          }
+        }
+      }
+    },
+    "allowed": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "permitidas"
+          }
+        }
+      }
+    },
+    "ask": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "perguntar"
+          }
+        }
+      }
+    },
+    "assistant": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "assistente"
+          }
+        }
+      }
+    },
+    "audio": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "áudio"
+          }
+        }
+      }
+    },
+    "chat": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "conversa"
+          }
+        }
+      }
+    },
+    "denied": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "negadas"
+          }
+        }
+      }
+    },
+    "esc to close": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "esc para fechar"
+          }
+        }
+      }
+    },
+    "hey mac, assistente": {},
+    "macOS did not let me save the key in the Keychain.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O macOS não me deixou salvar a chave nas Chaves."
+          }
+        }
+      }
+    },
+    "macOS has notifications %@ for Mac Assistant.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No macOS, as notificações do Mac Assistant estão %@."
+          }
+        }
+      }
+    },
+    "macOS has this turned off. Opens System Settings.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O macOS está com isto desligado. Abre os Ajustes do Sistema."
+          }
+        }
+      }
+    },
+    "macOS refused this combination. Another app may be using it, so choose a different one.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O macOS recusou esta combinação. Outro app pode estar usando, então escolha outra."
+          }
+        }
+      }
+    },
+    "memory": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "memória"
+          }
+        }
+      }
+    },
+    "not asked yet": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sem resposta ainda"
+          }
+        }
+      }
+    },
+    "note": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "nota"
+          }
+        }
+      }
+    },
+    "provisional": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "provisórias"
+          }
+        }
+      }
+    },
+    "remember": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "lembrar"
+          }
+        }
+      }
+    },
+    "speech": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fala"
+          }
+        }
+      }
+    },
+    "subtitles": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "legendas"
+          }
+        }
+      }
+    },
+    "summary": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "resumo"
+          }
+        }
+      }
+    },
+    "transcribe": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "transcrever"
+          }
+        }
+      }
+    },
+    "video": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vídeo"
+          }
+        }
+      }
+    },
+    "what happened": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "o que aconteceu"
+          }
+        }
+      }
+    },
+    "%lld chosen": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolhidos: %lld"
+          }
+        }
+      }
+    },
+    "%lld data files in order": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arquivos de dados em ordem: %lld"
+          }
+        }
+      }
+    },
+    "%lld data files in order, %lld GB free": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arquivos de dados em ordem: %lld. Espaço livre: %lld GB"
+          }
+        }
+      }
+    },
+    "%lld facts in %lld topics, %lld texts in the archive": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fatos: %lld. Assuntos: %lld. Textos no arquivo: %lld"
+          }
+        }
+      }
+    },
+    "%lld facts in %lld topics, and %lld conversations and materials I can search": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fatos: %lld. Assuntos: %lld. Conversas e materiais que posso consultar: %lld"
+          }
+        }
+      }
+    },
+    "%lld materials in place": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Materiais no lugar: %lld"
+          }
+        }
+      }
+    },
+    "%lld materials, %lld rescued from the work folder": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Materiais: %lld. Resgatados da pasta de trabalho: %lld"
+          }
+        }
+      }
+    },
+    "%lld routines on": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rotinas ligadas: %lld"
+          }
+        }
+      }
+    },
+    "%lld running or waiting": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em andamento ou na fila: %lld"
+          }
+        }
+      }
+    },
+    "%lld tools tested": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ferramentas testadas: %lld"
+          }
+        }
+      }
+    },
+    "A data file is damaged: %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um arquivo de dados está danificado: %@"
+          }
+        }
+      }
+    },
+    "A report, a trip, a decision, a pile of files. The more we do together, the better I know what to suggest here.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um relatório, uma viagem, uma decisão, uma pilha de arquivos. Quanto mais fazemos juntos, melhor eu sei o que sugerir aqui."
+          }
+        }
+      }
+    },
+    "Add a key in Settings.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coloque uma chave nos Ajustes."
+          }
+        }
+      }
+    },
+    "Add to Message": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Juntar à mensagem"
+          }
+        }
+      }
+    },
+    "All": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tudo"
+          }
+        }
+      }
+    },
+    "Always in mind": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sempre em mente"
+          }
+        }
+      }
+    },
+    "Always in mind. Click to keep it only in its topic.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sempre em mente. Clique para deixar só no assunto."
+          }
+        }
+      }
+    },
+    "Ask for Something": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedir algo"
+          }
+        }
+      }
+    },
+    "Ask for a Change…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedir uma mudança…"
+          }
+        }
+      }
+    },
+    "Ask for a change, for example “add a chart by year”…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Peça uma mudança, por exemplo “acrescente um gráfico por ano”…"
+          }
+        }
+      }
+    },
+    "Ask for an infographic, a report, a table or a plan, and it stays here.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Peça um infográfico, um relatório, uma tabela ou um plano, e ele fica guardado aqui."
+          }
+        }
+      }
+    },
+    "Back": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltar"
+          }
+        }
+      }
+    },
+    "Back to the Latest": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltar à mais recente"
+          }
+        }
+      }
+    },
+    "Back to the list": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltar à lista"
+          }
+        }
+      }
+    },
+    "Back to version %lld": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De volta à versão %lld"
+          }
+        }
+      }
+    },
+    "Bring the material %@, “%@”, up to date: read it, look up what changed since, and correct it with material_update, saying in the note what changed. Keep its form. If nothing changed, leave it and end with quiet.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualize o material %@, “%@”: leia, procure o que mudou desde então e corrija com material_update, dizendo na nota o que mudou. Mantenha a forma. Se nada mudou, deixe como está e termine com quiet."
+          }
+        }
+      }
+    },
+    "Change the app “%@” (%@): ": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mude o app “%@” (%@): "
+          }
+        }
+      }
+    },
+    "Check finished background work": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conferir o trabalho feito em segundo plano"
+          }
+        }
+      }
+    },
+    "Check of the result: %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conferência do resultado: %@"
+          }
+        }
+      }
+    },
+    "Checking the result…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conferindo o resultado…"
+          }
+        }
+      }
+    },
+    "Choose several to combine": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher vários para combinar"
+          }
+        }
+      }
+    },
+    "Choose what to combine": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha o que combinar"
+          }
+        }
+      }
+    },
+    "Combine": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Combinar"
+          }
+        }
+      }
+    },
+    "Combine these materials into one, in the form that fits them best.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Combine estes materiais em um só, na forma que servir melhor."
+          }
+        }
+      }
+    },
+    "Continue this task, which stopped before the end: %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue esta tarefa, que parou antes do fim: %@"
+          }
+        }
+      }
+    },
+    "Copy as a Picture": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar como imagem"
+          }
+        }
+      }
+    },
+    "Copy as a picture and as text": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar como imagem e como texto"
+          }
+        }
+      }
+    },
+    "Could not check: %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não deu para verificar: %@"
+          }
+        }
+      }
+    },
+    "Data and disk": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dados e disco"
+          }
+        }
+      }
+    },
+    "Details and Versions": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detalhes e versões"
+          }
+        }
+      }
+    },
+    "Documents": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documentos"
+          }
+        }
+      }
+    },
+    "Edit": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar"
+          }
+        }
+      }
+    },
+    "Edit the text by hand": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar o texto à mão"
+          }
+        }
+      }
+    },
+    "Edit the text directly, then save. The earlier version is kept.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edite o texto direto na página e salve. A versão anterior fica guardada."
+          }
+        }
+      }
+    },
+    "Edited by you": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editado por você"
+          }
+        }
+      }
+    },
+    "Edited in another app": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editado em outro app"
+          }
+        }
+      }
+    },
+    "Engine and account": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Motor e conta"
+          }
+        }
+      }
+    },
+    "Every Monday at 8": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toda segunda às 8h"
+          }
+        }
+      }
+    },
+    "Every day at 8": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo dia às 8h"
+          }
+        }
+      }
+    },
+    "Everything is in order.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está tudo em ordem."
+          }
+        }
+      }
+    },
+    "Everything we made, ready to open, change, combine and send.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tudo o que fizemos, pronto para abrir, mudar, combinar e enviar."
+          }
+        }
+      }
+    },
+    "Facts": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fatos"
+          }
+        }
+      }
+    },
+    "Finish: %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminar: %@"
+          }
+        }
+      }
+    },
+    "Have the assistant look into it in the background": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O assistente cuida disso em segundo plano"
+          }
+        }
+      }
+    },
+    "Here is what I would look at next.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto é o que eu olharia agora."
+          }
+        }
+      }
+    },
+    "Image (PNG)": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imagem (PNG)"
+          }
+        }
+      }
+    },
+    "Images": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imagens"
+          }
+        }
+      }
+    },
+    "Improve “%@”": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melhorar “%@”"
+          }
+        }
+      }
+    },
+    "Installing Mac Assistant again brings it back.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instalar o Mac Assistant de novo resolve."
+          }
+        }
+      }
+    },
+    "It could not be printed.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível imprimir."
+          }
+        }
+      }
+    },
+    "It helps me notice your projects. I read only names and dates in Documents, Desktop and Downloads, never what is inside. A few times a day the recent names go to the AI model you already use.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isso me ajuda a perceber seus projetos. Leio só nomes e datas em Documentos, Mesa e Downloads, nunca o conteúdo. Algumas vezes por dia, os nomes recentes vão para o modelo de IA que você já usa."
+          }
+        }
+      }
+    },
+    "It may be in the Trash.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Talvez esteja no Lixo."
+          }
+        }
+      }
+    },
+    "It stopped before the end": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parou antes do fim"
+          }
+        }
+      }
+    },
+    "Its earlier versions go too. You can bring them back from the Trash.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As versões anteriores vão junto. Dá para recuperar pelo Lixo."
+          }
+        }
+      }
+    },
+    "I’m working on ": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estou trabalhando em "
+          }
+        }
+      }
+    },
+    "Keep It Updated": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manter atualizado"
+          }
+        }
+      }
+    },
+    "Keep this always in mind": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ter isto sempre em mente"
+          }
+        }
+      }
+    },
+    "Learn from Conversations": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprender com as conversas"
+          }
+        }
+      }
+    },
+    "Learn from conversations": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprender com as conversas"
+          }
+        }
+      }
+    },
+    "Learned %lld": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprendi %lld"
+          }
+        }
+      }
+    },
+    "Learned %lld new": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprendizados novos: %lld"
+          }
+        }
+      }
+    },
+    "Learning reads only what you wrote, and suggestions read only names and dates of files, never their contents. Both use the AI model a few times a day. See and change what I know under Memory.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para aprender, leio só o que você escreveu. Para sugerir, leio só nomes e datas de arquivos, nunca o conteúdo. Os dois usam o modelo de IA algumas vezes por dia. Veja e mude o que eu sei em Memória."
+          }
+        }
+      }
+    },
+    "Let’s go on with what we talked about: %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vamos continuar o que conversamos: %@"
+          }
+        }
+      }
+    },
+    "Let’s improve the material %@, “%@”: ": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vamos melhorar o material %@, “%@”: "
+          }
+        }
+      }
+    },
+    "Looking at what you have going on…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vendo o que você tem em andamento…"
+          }
+        }
+      }
+    },
+    "Materials": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Materiais"
+          }
+        }
+      }
+    },
+    "May I look at the names of your recent files?": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posso ver os nomes dos seus arquivos recentes?"
+          }
+        }
+      }
+    },
+    "Memory and suggestions": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memória e sugestões"
+          }
+        }
+      }
+    },
+    "Monitors": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monitores"
+          }
+        }
+      }
+    },
+    "Move %lld materials to the Trash?": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover %lld materiais para o Lixo?"
+          }
+        }
+      }
+    },
+    "Move to Trash": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover para o Lixo"
+          }
+        }
+      }
+    },
+    "Move to Trash…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover para o Lixo…"
+          }
+        }
+      }
+    },
+    "Move “%@” to the Trash?": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover “%@” para o Lixo?"
+          }
+        }
+      }
+    },
+    "New app": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novo app"
+          }
+        }
+      }
+    },
+    "No account for the model": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta uma conta para o modelo"
+          }
+        }
+      }
+    },
+    "No sign of progress for %lld minutes. It may be stuck.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem sinal de progresso há %lld minutos. Pode estar travada."
+          }
+        }
+      }
+    },
+    "No tools made yet": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma ferramenta criada ainda"
+          }
+        }
+      }
+    },
+    "No, Thanks": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não, obrigado"
+          }
+        }
+      }
+    },
+    "Not sorted yet": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda sem assunto"
+          }
+        }
+      }
+    },
+    "Not useful": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não é útil"
+          }
+        }
+      }
+    },
+    "Not useful. I won’t offer it again.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não é útil. Não ofereço de novo."
+          }
+        }
+      }
+    },
+    "Nothing here yet": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada aqui ainda"
+          }
+        }
+      }
+    },
+    "Nothing new": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada novo"
+          }
+        }
+      }
+    },
+    "Nothing running": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada em andamento"
+          }
+        }
+      }
+    },
+    "Only %lld GB free on the disk": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só %lld GB livres no disco"
+          }
+        }
+      }
+    },
+    "Only Documents": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só Documentos"
+          }
+        }
+      }
+    },
+    "Only in Unsupervised mode. A second model looks at each background task before it counts as done, and a broken tool it made is repaired, at most twice a day.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só no modo Sem supervisão. Um segundo modelo olha cada tarefa em segundo plano antes de ela contar como pronta, e uma ferramenta quebrada que ele criou é consertada, no máximo duas vezes por dia."
+          }
+        }
+      }
+    },
+    "Open %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir %@"
+          }
+        }
+      }
+    },
+    "Open in Its Own Window": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir em janela própria"
+          }
+        }
+      }
+    },
+    "Open the folder where they live": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir a pasta onde eles ficam"
+          }
+        }
+      }
+    },
+    "Open with Another App": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir com outro app"
+          }
+        }
+      }
+    },
+    "Other ideas": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outras ideias"
+          }
+        }
+      }
+    },
+    "Pages": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Páginas"
+          }
+        }
+      }
+    },
+    "Pick up “%@”": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retomar “%@”"
+          }
+        }
+      }
+    },
+    "Plain text": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto simples"
+          }
+        }
+      }
+    },
+    "Print…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imprimir…"
+          }
+        }
+      }
+    },
+    "Puts the request in the message, for you to read and send": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coloca o pedido na mensagem, para você ler e enviar"
+          }
+        }
+      }
+    },
+    "Read what you wrote since last time and note what will still matter. It also happens by itself when nothing else is going on.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lê o que você escreveu desde a última vez e anota o que ainda vai importar. Também acontece sozinho quando nada mais está em andamento."
+          }
+        }
+      }
+    },
+    "Recent materials": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Materiais recentes"
+          }
+        }
+      }
+    },
+    "Rename": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renomear"
+          }
+        }
+      }
+    },
+    "Rename…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renomear…"
+          }
+        }
+      }
+    },
+    "Repair its own tools": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consertar as próprias ferramentas"
+          }
+        }
+      }
+    },
+    "Replaced by something newer": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trocados por algo mais novo"
+          }
+        }
+      }
+    },
+    "Save as another kind of file": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar em outro formato"
+          }
+        }
+      }
+    },
+    "Search everything I know": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar em tudo o que eu sei"
+          }
+        }
+      }
+    },
+    "Search titles and contents": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar em títulos e conteúdos"
+          }
+        }
+      }
+    },
+    "See All": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver tudo"
+          }
+        }
+      }
+    },
+    "Select": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selecionar"
+          }
+        }
+      }
+    },
+    "Send it with another app": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar com outro app"
+          }
+        }
+      }
+    },
+    "Share": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartilhar"
+          }
+        }
+      }
+    },
+    "Show": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar"
+          }
+        }
+      }
+    },
+    "Small checks that run on their own, each apart from the others, so one problem does not hide another.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pequenas verificações que rodam sozinhas, cada uma separada das outras, para um problema não esconder outro."
+          }
+        }
+      }
+    },
+    "Small windows and tools made for you. Ask for another in plain words.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pequenas janelas e ferramentas feitas para você. Peça outra com suas palavras."
+          }
+        }
+      }
+    },
+    "Solve": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resolver"
+          }
+        }
+      }
+    },
+    "Start": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Começar"
+          }
+        }
+      }
+    },
+    "Suggest what to do next": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sugerir o que fazer a seguir"
+          }
+        }
+      }
+    },
+    "Tables": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabelas"
+          }
+        }
+      }
+    },
+    "Tasks under way": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarefas em andamento"
+          }
+        }
+      }
+    },
+    "Tell me what you are working on": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Me conte no que você está trabalhando"
+          }
+        }
+      }
+    },
+    "That did not work": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isso não deu certo"
+          }
+        }
+      }
+    },
+    "The Materials library could not be opened.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível abrir a biblioteca de Materiais."
+          }
+        }
+      }
+    },
+    "The PDF could not be made.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível fazer o PDF."
+          }
+        }
+      }
+    },
+    "The engine (OMP) is missing": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta o motor (OMP)"
+          }
+        }
+      }
+    },
+    "The engine stopped": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O motor parou"
+          }
+        }
+      }
+    },
+    "The first check is on its way.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A primeira verificação está a caminho."
+          }
+        }
+      }
+    },
+    "The last thing we made": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A última coisa que fizemos"
+          }
+        }
+      }
+    },
+    "The memory could not be opened.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível abrir a memória."
+          }
+        }
+      }
+    },
+    "The page is not ready.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A página ainda não está pronta."
+          }
+        }
+      }
+    },
+    "The page took too long to draw.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A página demorou demais para ser desenhada."
+          }
+        }
+      }
+    },
+    "The picture could not be made.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível fazer a imagem."
+          }
+        }
+      }
+    },
+    "The picture could not be read.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler a imagem."
+          }
+        }
+      }
+    },
+    "The routine “%@” keeps failing": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A rotina “%@” continua falhando"
+          }
+        }
+      }
+    },
+    "The text could not be converted.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível converter o texto."
+          }
+        }
+      }
+    },
+    "The text is empty.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O texto está vazio."
+          }
+        }
+      }
+    },
+    "The tool “%@” failed %lld times in a row": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A ferramenta “%@” falhou %lld vezes seguidas"
+          }
+        }
+      }
+    },
+    "The tool “%@” is broken": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A ferramenta “%@” está quebrada"
+          }
+        }
+      }
+    },
+    "The tool “%@” no longer passes its tests": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A ferramenta “%@” não passa mais nos próprios testes"
+          }
+        }
+      }
+    },
+    "This material is gone": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este material não está mais aqui"
+          }
+        }
+      }
+    },
+    "This page has no table to put in a spreadsheet.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta página não tem tabela para pôr em uma planilha."
+          }
+        }
+      }
+    },
+    "Title": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Título"
+          }
+        }
+      }
+    },
+    "To delete a material, use Move to Trash in the app.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para apagar um material, use Mover para o Lixo no app."
+          }
+        }
+      }
+    },
+    "Tools I made for myself": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ferramentas que criei para mim"
+          }
+        }
+      }
+    },
+    "Tools it made": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ferramentas criadas por ele"
+          }
+        }
+      }
+    },
+    "Topics": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assuntos"
+          }
+        }
+      }
+    },
+    "Update “%@”": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar “%@”"
+          }
+        }
+      }
+    },
+    "Updates and long work need space.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizações e trabalhos longos precisam de espaço."
+          }
+        }
+      }
+    },
+    "Use This Version": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar esta versão"
+          }
+        }
+      }
+    },
+    "Use file names from %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar nomes de arquivos de %@"
+          }
+        }
+      }
+    },
+    "Used %lld times": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usos: %lld"
+          }
+        }
+      }
+    },
+    "Used %lld times, %lld failed": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usos: %lld. Falhas: %lld"
+          }
+        }
+      }
+    },
+    "Version %lld": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versão %lld"
+          }
+        }
+      }
+    },
+    "Version %lld · %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versão %lld · %@"
+          }
+        }
+      }
+    },
+    "Versions": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versões"
+          }
+        }
+      }
+    },
+    "Web page (HTML)": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Página da web (HTML)"
+          }
+        }
+      }
+    },
+    "What to make from them, for example “a two-page report”": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que fazer com eles, por exemplo “um relatório de duas páginas”"
+          }
+        }
+      }
+    },
+    "When I repeat a step, I can turn it into a tool, test it and keep it. They show up here.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando repito um passo, posso transformá-lo em ferramenta, testar e guardar. Elas aparecem aqui."
+          }
+        }
+      }
+    },
+    "You are looking at version %lld of %lld.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você está vendo a versão %lld de %lld."
+          }
+        }
+      }
+    },
+    "Your last conversation": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sua última conversa"
+          }
+        }
+      }
+    },
+    "learned from a conversation": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aprendido em uma conversa"
+          }
+        }
+      }
+    },
+    "“%@” had disappeared from its folder and is back": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” tinha sumido da pasta e voltou"
+          }
+        }
+      }
+    },
+    "“%@” has been silent for a while": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” está em silêncio há um tempo"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

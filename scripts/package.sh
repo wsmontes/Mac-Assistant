@@ -10,7 +10,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 APP_NAME="MacAssistant"
-VERSION="${VERSION:-0.2.1}"
+VERSION="${VERSION:-0.3.0}"
 RELEASE="${RELEASE:-}"
 # The engine version this app is tested with. The checksums come from that release's SHA256SUMS.txt.
 OMP_VERSION="19.6.0"

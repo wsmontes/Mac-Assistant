@@ -4,11 +4,15 @@ import SwiftUI
 import UserNotifications
 
 struct AssistantView: View {
+    /// The background task this conversation belongs to, or nil for the chat.
+    var task: VoiceTask?
     @Environment(AgentSession.self) private var agent
     @Environment(Composer.self) private var composer
     @AppStorage(DefaultsKey.agentModel) private var preferredModel = ""
+    @AppStorage(DefaultsKey.agentMode) private var mode = ""
     @AppStorage("linearChat") private var linearChat = false
     @State private var isTargeted = false
+    @State private var confirmingNewChat = false
     @State private var notificationStatus: UNAuthorizationStatus = .authorized
     @Environment(\.openWindow) private var openWindow
 
@@ -16,10 +20,11 @@ struct AssistantView: View {
         VStack(spacing: 0) {
             banner
             if agent.entries.isEmpty { AssistantHome() } else if linearChat || agent.trail.turns.isEmpty { transcript } else { TrailView() }
-            ComposerBar()
+            if let task, !task.isActive { TaskEndBar(task: task) }
+            ComposerBar(task: task)
         }
         .task { notificationStatus = await Notifier.authorization() }
-        .navigationTitle("Assistant")
+        .navigationTitle(task.map { $0.displayTitle } ?? String(localized: "Assistant"))
         .navigationSubtitle(agent.currentModel.map { $0.split(separator: "/").last.map(String.init) ?? $0 } ?? "")
         .toolbar {
             ToolbarItemGroup {
@@ -34,11 +39,17 @@ struct AssistantView: View {
                     .help("Choose the model")
                 }
                 Toggle(isOn: $linearChat) { Label("Linear", systemImage: "list.bullet") }
-                    .help(linearChat ? "Show the conversation as a trail" : "Show the conversation as a plain list")
-                Button { agent.newChat() } label: { Label("New Chat", systemImage: "square.and.pencil") }
-                    .help("Start a new chat").keyboardShortcut("n").disabled(agent.entries.isEmpty)
+                    .help(linearChat ? String(localized: "Show the conversation as a trail") : String(localized: "Show the conversation as a plain list"))
+                // A task's conversation belongs to the task: starting over here would erase it.
+                if task == nil {
+                    Button { if agent.isBusy { confirmingNewChat = true } else { agent.newChat() } } label: { Label("New Chat", systemImage: "square.and.pencil") }
+                        .help("Start a new chat").keyboardShortcut("n").disabled(agent.entries.isEmpty)
+                }
             }
         }
+        .confirmationDialog("Stop what I’m doing and start a new chat?", isPresented: $confirmingNewChat) {
+            Button("Stop and Start New Chat", role: .destructive) { agent.newChat() }
+        } message: { Text("To keep long work going while you chat, send it to the background.") }
         .overlay { if isTargeted { dropHint } }
         .dropDestination(for: URL.self) { urls, _ in
             composer.attach(urls)
@@ -67,12 +78,14 @@ struct AssistantView: View {
             }
             .padding(.horizontal, 20).padding(.vertical, 10)
             .background(.orange.opacity(0.09))
+        } else if mode.isEmpty {
+            FreedomQuestion().padding(.horizontal, 6).frame(maxWidth: .infinity, alignment: .leading).background(Color.accentColor.opacity(0.07))
         } else if notificationStatus == .denied || notificationStatus == .notDetermined {
             HStack(spacing: 10) {
                 Image(systemName: "bell.slash.fill").foregroundStyle(.orange)
                 Text(notificationStatus == .denied
-                     ? "Notifications are off, so I can’t tell you when I need approval or finish something while you’re elsewhere."
-                     : "Notifications aren’t set up yet, so I can’t reach you when you’re in another app.").font(.callout)
+                     ? String(localized: "Notifications are off, so I can’t tell you when I need approval or finish something while you’re elsewhere.")
+                     : String(localized: "Notifications aren’t set up yet, so I can’t reach you when you’re in another app.")).font(.callout)
                 Spacer()
                 if notificationStatus == .denied {
                     Button("Turn On…") { NSWorkspace.shared.open(Notifier.settingsURL) }.controlSize(.small)
@@ -158,59 +171,111 @@ private struct AssistantHome: View {
     @Environment(JobQueue.self) private var queue
     @Environment(ConversationLibrary.self) private var library
     @Environment(Navigation.self) private var navigation
+    private let mind = Mind.shared
 
-    private struct Idea: Identifiable { let id = UUID(); let symbol: String; let title: String; let detail: String; let start: String }
-    private let ideas = [
-        Idea(symbol: "hammer", title: "Build a window", detail: "Describe a small tool and it appears here.", start: "Build me a small window that "),
-        Idea(symbol: "clock", title: "Set up a routine", detail: "A daily briefing, a reminder, a folder check.", start: "Every weekday at 8, give me a short briefing about "),
-        Idea(symbol: "folder.badge.gearshape", title: "Organize files", detail: "Sort, rename or clean up a folder.", start: "Help me organize the files in "),
-        Idea(symbol: "waveform", title: "Transcribe recordings", detail: "Audio, video or a whole folder.", start: "Transcribe the recordings in "),
-        Idea(symbol: "bubble.left.and.text.bubble.right", title: "Read a WhatsApp chat", detail: "Build a timeline or summarize it.", start: "Summarize the WhatsApp export in "),
-        Idea(symbol: "brain", title: "Remember something", detail: "Preferences, people, projects.", start: "Remember that "),
-    ]
+    private var apps: [ExtensionInfo] { extensions.extensions.filter { $0.isValid && $0.manifest?.windows?.isEmpty == false } }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 30) {
-                HStack(spacing: 14) {
-                    IconTile(symbol: "sparkle", size: 52)
-                    PageHeader(title: greeting(), subtitle: "What should we work on?")
-                }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 12)], spacing: 12) {
-                    ForEach(ideas) { idea in
-                        Button { composer.text = idea.start } label: {
-                            HStack(spacing: 12) {
-                                IconTile(symbol: idea.symbol, size: 34)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(idea.title).font(.body.weight(.medium))
-                                    Text(idea.detail).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
-                                }
-                                Spacer(minLength: 0)
-                            }
-                            .surface(padding: 12).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
+            VStack(alignment: .leading, spacing: 34) {
+                PageHeader(title: LocalizedStringKey(greeting()), subtitle: subtitle)
+                if queue.isRunning || library.current != nil { working }
+                suggestions
+                if !mind.library.isEmpty { recent }
+                if !apps.isEmpty { appRow }
+            }
+            .frame(maxWidth: 800).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Design.pagePadding)
+        }
+        .task { await mind.suggest() }
+    }
+
+    private var subtitle: LocalizedStringKey { mind.suggestions.isEmpty ? "What should we work on?" : "Here is what I would look at next." }
+
+    // MARK: What to do next
+
+    @ViewBuilder private var suggestions: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if !mind.suggestions.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(mind.suggestions) { item in
+                        SuggestionRow(suggestion: item, use: { composer.text = item.prompt }, dismiss: { withAnimation(.easeOut(duration: 0.2)) { mind.dismiss(item) } })
+                        if item.id != mind.suggestions.last?.id { Divider().padding(.leading, 60) }
                     }
                 }
-                if !extensions.extensions.isEmpty { apps }
-                if queue.isRunning || library.current != nil { working }
-            }
-            .frame(maxWidth: 760).frame(maxWidth: .infinity, alignment: .leading)
-            .padding(Design.pagePadding)
+                .surface(padding: 0)
+                HStack(spacing: 8) {
+                    Button { Task { await mind.suggest(force: true) } } label: { Label("Other ideas", systemImage: "arrow.clockwise") }.buttonStyle(.borderless).disabled(mind.thinking)
+                    if mind.thinking { ProgressView().controlSize(.mini) }
+                }
+                .font(.caption).foregroundStyle(.secondary)
+            } else if mind.thinking {
+                HStack(spacing: 10) { ProgressView().controlSize(.small); Text("Looking at what you have going on…").foregroundStyle(.secondary) }.frame(maxWidth: .infinity, alignment: .leading).surface()
+            } else if mind.library.isEmpty { firstSteps }
+            if mind.folderNames == nil { folderQuestion }
         }
     }
 
-    private var apps: some View {
+    /// For someone I do not know yet: one open invitation instead of a menu.
+    private var firstSteps: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Tell me what you are working on").font(.title3.weight(.medium))
+            Text("A report, a trip, a decision, a pile of files. The more we do together, the better I know what to suggest here.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Button("Start") { composer.text = String(localized: "I’m working on ") }.padding(.top, 4)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).surface(padding: 18)
+    }
+
+    private var folderQuestion: some View {
+        HStack(alignment: .top, spacing: 14) {
+            IconTile(symbol: "folder", size: 34)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("May I look at the names of your recent files?").font(.body.weight(.medium))
+                Text("It helps me notice your projects. I read only names and dates in Documents, Desktop and Downloads, never what is inside. A few times a day the recent names go to the AI model you already use.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Button("Allow") { mind.setFolders(["Documents", "Desktop", "Downloads"]) }.buttonStyle(.borderedProminent)
+                    Button("Only Documents") { mind.setFolders(["Documents"]) }
+                    Button("No, Thanks") { mind.setFolders([]) }
+                }
+                .controlSize(.small).padding(.top, 6)
+            }
+            Spacer(minLength: 0)
+        }
+        .surface()
+    }
+
+    // MARK: What there is
+
+    private var recent: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            heading("Recent materials") { navigation.selection = .materials }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .top), count: 4), spacing: 16) {
+                ForEach(mind.library.prefix(4)) { item in MaterialTile(material: item) { navigation.selection = .material(item.id) } }
+            }
+        }
+    }
+
+    private func heading(_ title: LocalizedStringKey, all: @escaping () -> Void) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title).font(.headline)
+            Spacer()
+            Button("See All", action: all).buttonStyle(.borderless).font(.callout)
+        }
+    }
+
+    private var appRow: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Your apps").font(.headline)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12)], spacing: 12) {
-                ForEach(extensions.extensions.filter(\.isValid)) { info in
+            heading("Your apps") { navigation.selection = .apps }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
+                ForEach(apps.prefix(8)) { info in
                     Button { extensions.openWindow(extensionID: info.id) } label: {
-                        VStack(spacing: 8) {
-                            IconTile(symbol: info.manifest?.icon ?? "square.grid.2x2", size: 46)
+                        HStack(spacing: 10) {
+                            IconTile(symbol: info.manifest?.icon ?? "square.grid.2x2", size: 30)
                             Text(info.displayName).font(.callout).lineLimit(1)
+                            Spacer(minLength: 0)
                         }
-                        .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Rectangle())
+                        .surface(padding: 8).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
@@ -234,9 +299,39 @@ private struct AssistantHome: View {
     }
 }
 
+private struct SuggestionRow: View {
+    let suggestion: Suggestion
+    let use: () -> Void
+    let dismiss: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: use) {
+                HStack(spacing: 14) {
+                    IconTile(symbol: suggestion.symbol, size: 34)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(suggestion.title).font(.body.weight(.medium)).multilineTextAlignment(.leading)
+                        if !suggestion.reason.isEmpty { Text(suggestion.reason).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.leading) }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).help("Puts the request in the message, for you to read and send")
+            Button(action: dismiss) { Image(systemName: "xmark").font(.caption) }
+                .buttonStyle(.borderless).foregroundStyle(.tertiary).opacity(hovering ? 1 : 0.4).help("Not useful. I won’t offer it again.").accessibilityLabel("Not useful")
+        }
+        .padding(.horizontal, 12).padding(.vertical, 11)
+        .background(hovering ? AnyShapeStyle(.quaternary.opacity(0.3)) : AnyShapeStyle(.clear))
+        .onHover { hovering = $0 }
+    }
+}
+
 // MARK: - Composer
 
 struct ComposerBar: View {
+    var task: VoiceTask?
     @Environment(AgentSession.self) private var agent
     @Environment(Composer.self) private var composer
     @FocusState private var focused: Bool
@@ -250,13 +345,21 @@ struct ComposerBar: View {
                     .buttonStyle(.borderless).help("Attach files or a folder").padding(.bottom, 2)
                 TextField("Ask Mac Assistant…", text: $composer.text, axis: .vertical)
                     .lineLimit(1...8).textFieldStyle(.plain).font(.body).focused($focused)
-                    .onSubmit { composer.send(to: agent) }
-                if agent.isBusy {
-                    Button { agent.cancel() } label: { Image(systemName: "stop.circle.fill").font(.title2) }
-                        .buttonStyle(.borderless).help("Stop")
-                } else {
-                    Button { composer.send(to: agent) } label: { Image(systemName: "arrow.up.circle.fill").font(.title2) }
-                        .buttonStyle(.borderless).help("Send").disabled(!composer.canSend)
+                    .onSubmit(send)
+                if working {
+                    Button { if let task { task.stop() } else { agent.cancel() } } label: { Image(systemName: "stop.circle.fill").font(.title2) }
+                        .buttonStyle(.borderless).help("Stop").accessibilityLabel("Stop")
+                }
+                if task == nil {
+                    Button { composer.sendToBackground() } label: { Image(systemName: "square.stack.3d.up").font(.title3) }
+                        .buttonStyle(.borderless).keyboardShortcut(.return, modifiers: .command).disabled(!composer.canSend).padding(.bottom, 2)
+                        .help("Do this in the background (⌘↩)").accessibilityLabel("Do this in the background")
+                }
+                // While it works, sending changes its course, so the button is there as soon as something is written.
+                if !working || composer.canSend {
+                    Button(action: send) { Image(systemName: "arrow.up.circle.fill").font(.title2) }
+                        .buttonStyle(.borderless).disabled(!composer.canSend)
+                        .help(working ? String(localized: "Change what it is doing") : String(localized: "Send")).accessibilityLabel("Send")
                         .foregroundStyle(composer.canSend ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
                 }
             }
@@ -276,11 +379,38 @@ struct ComposerBar: View {
         .onAppear { focused = true }
     }
 
+    private var working: Bool { agent.isBusy || task?.isQueued == true }
+
+    private func send() {
+        if let task { if let text = composer.take() { AppModel.companion.tasks.tell(task, text) } } else { composer.send(to: agent) }
+    }
+
     private func pickFiles() {
         let panel = NSOpenPanel()
         panel.canChooseFiles = true; panel.canChooseDirectories = true; panel.allowsMultipleSelection = true
-        panel.prompt = "Attach"
+        panel.prompt = String(localized: "Attach")
         if panel.runModal() == .OK { composer.attach(panel.urls) }
+    }
+}
+
+/// Under a task that is over: how it ended, and what can be done with it.
+private struct TaskEndBar: View {
+    let task: VoiceTask
+    @Environment(Navigation.self) private var navigation
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: task.canContinue ? "pause.circle.fill" : "checkmark.circle.fill").foregroundStyle(task.canContinue ? .orange : .green)
+            Text(task.canContinue ? task.line : String(localized: "Done")).font(.callout).lineLimit(2)
+            Spacer()
+            if task.canContinue { Button("Continue") { AppModel.companion.tasks.resume(task) }.buttonStyle(.borderedProminent) }
+            Button("Remove from List") { navigation.selection = .assistant; AppModel.companion.tasks.remove(task) }
+                .help("Its conversation stays in the history")
+        }
+        .controlSize(.small)
+        .padding(.horizontal, 14).padding(.vertical, 9)
+        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .frame(maxWidth: 760).padding(.horizontal, 24)
     }
 }
 
@@ -308,7 +438,7 @@ struct MessageView: View {
                 }
             }
         case .assistant:
-            Text(markdown(entry.text)).textSelection(.enabled).lineSpacing(3).frame(maxWidth: .infinity, alignment: .leading)
+            RichTextView(text: entry.text)
         case .permission:
             permission
         case .notice:
@@ -336,6 +466,7 @@ struct MessageView: View {
                     }
                 }
                 .controlSize(.regular)
+                StopAskingButton(entry: entry)
             case .allowed: Label("Allowed", systemImage: "checkmark").font(.caption).foregroundStyle(.green)
             case .denied: Label("Denied", systemImage: "xmark").font(.caption).foregroundStyle(.red)
             case .automatic: EmptyView()
@@ -348,17 +479,14 @@ struct MessageView: View {
 
     private func label(_ option: PermissionOption) -> String {
         switch option.kind {
-        case "allow_once": "Allow"
-        case "allow_always": "Allow for This Chat"
-        case "reject_once": "Deny"
-        case "reject_always": "Always Deny"
+        case "allow_once": String(localized: "Allow")
+        case "allow_always": String(localized: "Allow for This Chat")
+        case "reject_once": String(localized: "Deny")
+        case "reject_always": String(localized: "Always Deny")
         default: option.name
         }
     }
 
-    private func markdown(_ text: String) -> AttributedString {
-        (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
-    }
 }
 
 /// What the assistant did, folded away until you ask.
@@ -404,6 +532,7 @@ private struct StepsView: View {
     private var summary: String {
         if running, let last = steps.last { return friendlyStep(last.text) }
         let count = steps.count
-        return failed > 0 ? "Worked in \(count) step\(count == 1 ? "" : "s"), \(failed) failed" : "Worked in \(count) step\(count == 1 ? "" : "s")"
+        let work = count == 1 ? String(localized: "Worked in 1 step") : String(localized: "Worked in \(count) steps")
+        return failed > 0 ? work + ", " + String(localized: "\(failed) failed") : work
     }
 }

@@ -34,8 +34,8 @@ struct IconTile: View {
 }
 
 struct PageHeader: View {
-    let title: String
-    var subtitle: String?
+    let title: LocalizedStringKey
+    var subtitle: LocalizedStringKey?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -65,9 +65,9 @@ struct Pill: View {
 
 func greeting(for date: Date = Date()) -> String {
     switch Calendar.current.component(.hour, from: date) {
-    case 5..<12: "Good morning"
-    case 12..<18: "Good afternoon"
-    default: "Good evening"
+    case 5..<12: String(localized: "Good morning")
+    case 12..<18: String(localized: "Good afternoon")
+    default: String(localized: "Good evening")
     }
 }
 

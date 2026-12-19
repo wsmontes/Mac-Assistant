@@ -8,10 +8,10 @@ public enum WhisperModel: String, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
     public var displayName: String {
         switch self {
-        case .tiny: "Tiny (fastest)"
+        case .tiny: String(localized: "Tiny (fastest)")
         case .base: "Base"
         case .small: "Small"
-        case .largeV3Turbo: "Large v3 Turbo (best quality)"
+        case .largeV3Turbo: String(localized: "Large v3 Turbo (best quality)")
         }
     }
 

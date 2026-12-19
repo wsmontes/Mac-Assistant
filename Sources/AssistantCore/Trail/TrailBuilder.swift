@@ -19,6 +19,21 @@ public struct TrailBuilder: Equatable, Sendable {
 
     public init() {}
 
+    /// Continues a trail saved earlier. Whatever was still running then was cut short.
+    public init(turns: [TrailTurn]) {
+        self.turns = turns
+        if turns.last?.isRunning == true { endTurn(.cancelled, at: turns.last?.startedAt ?? Date()) }
+    }
+
+    /// What the agent said it spent so far in its current session.
+    var costTotal: Double { lastCostTotal }
+
+    /// A new agent session counts its spend from zero again.
+    mutating func resetCost() {
+        lastCostTotal = 0
+        costAtTurnStart = 0
+    }
+
     public var current: TrailTurn? { turns.last }
 
     // MARK: Turns
@@ -90,6 +105,9 @@ public struct TrailBuilder: Equatable, Sendable {
         lastWasMessage = false
     }
 
+    /// The next words are a message of their own, although nothing happened in between.
+    mutating func startNewMessage() { lastWasMessage = false }
+
     // MARK: Speech and thought
 
     private mutating func say(_ chunk: String, at date: Date) {
@@ -150,9 +168,10 @@ public struct TrailBuilder: Equatable, Sendable {
             if let status = update["status"]?.string {
                 turn.nodes[index].state = Self.toolState(status)
                 if status == "completed" || status == "failed" { turn.nodes[index].ended = date }
-                if status == "failed" { turn.nodes[index].detail = Self.failureLine(update["rawOutput"]) }
+                if Self.wasSkipped(update) { turn.nodes[index].state = .replaced } else if status == "failed" { turn.nodes[index].detail = Self.failureLine(update["rawOutput"]) }
             }
             if let title = update["title"]?.string, !title.isEmpty { turn.nodes[index].title = title }
+            for id in Self.materials(in: update) where turn.materials?.contains(id) != true { turn.materials = (turn.materials ?? []) + [id] }
             let details = update["rawOutput"]?["details"]
             if let count = details?["fileCount"]?.int { turn.nodes[index].produced = count == 1 ? "1 file" : "\(count) files" }
             for progress in details?["progress"]?.array ?? [] {
@@ -293,10 +312,25 @@ public struct TrailBuilder: Equatable, Sendable {
         }
     }
 
-    private static func failureLine(_ output: JSONValue?) -> String? {
+    private static let material = try! NSRegularExpression(pattern: #"\\?"material_id\\?"\s*:\s*\\?"(m-[0-9a-f]{8})\\?""#)
+
+    /// The tools that make something answer with its "material_id". Lists of materials use "id", so looking something up shows no card.
+    private static func materials(in update: JSONValue) -> [String] {
+        guard update["status"]?.string == "completed" else { return [] }
+        return (update["rawOutput"]?["content"]?.array ?? []).compactMap { $0["text"]?.string }.flatMap { text in
+            material.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { Range($0.range(at: 1), in: text).map { String(text[$0]) } }
+        }
+    }
+
+    /// The engine drops a step that something else overtook, such as waiting for work that just ended. Nothing went wrong there.
+    static func wasSkipped(_ update: JSONValue) -> Bool {
+        update["status"]?.string == "failed" && update["rawOutput"]?["content"]?[0]?["text"]?.string?.hasPrefix("Skipped due to ") == true
+    }
+
+    static func failureLine(_ output: JSONValue?) -> String? {
         guard let text = output?["content"]?[0]?["text"]?.string else { return nil }
         let line = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
-            .last { !$0.isEmpty && !$0.hasPrefix("[exit code") }
+            .last { !$0.isEmpty && !$0.hasPrefix("[exit code") && !$0.hasPrefix("Original command:") }
         return line.map { String($0.prefix(240)) }
     }
 }

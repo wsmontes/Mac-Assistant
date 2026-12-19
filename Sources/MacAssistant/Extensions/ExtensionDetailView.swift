@@ -56,7 +56,7 @@ struct ExtensionDetailView: View {
     }
 
     private func windowsSection(_ windows: [ExtensionWindow]) -> some View {
-        section("Windows") {
+        section(String(localized: "Windows")) {
             ForEach(windows) { window in
                 HStack {
                     Text(window.title)
@@ -69,7 +69,7 @@ struct ExtensionDetailView: View {
     }
 
     private func toolsSection(_ tools: [ExtensionTool]) -> some View {
-        section("Tools") {
+        section(String(localized: "Tools")) {
             ForEach(tools) { tool in
                 VStack(alignment: .leading, spacing: 1) {
                     Text(tool.name).font(.callout.monospaced())
@@ -80,7 +80,7 @@ struct ExtensionDetailView: View {
     }
 
     private func permissionsSection(_ permissions: ExtensionPermissions) -> some View {
-        section("Permissions") {
+        section(String(localized: "Permissions")) {
             if permissions.isEmpty {
                 Text("None. It only draws its own windows.").foregroundStyle(.secondary)
             } else {
@@ -90,7 +90,7 @@ struct ExtensionDetailView: View {
     }
 
     private var historySection: some View {
-        section("History") {
+        section(String(localized: "History")) {
             if versions.isEmpty { Text("No saved versions yet.").foregroundStyle(.secondary) }
             ForEach(Array(versions.enumerated()), id: \.offset) { index, version in
                 HStack {

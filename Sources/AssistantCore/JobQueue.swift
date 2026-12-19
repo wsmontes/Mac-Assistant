@@ -8,9 +8,9 @@ public final class TranscriptionJob: Identifiable {
         case failed(String)
     }
 
-    public nonisolated let id = UUID()
+    public nonisolated let id: UUID
     public let fileURL: URL
-    public let createdAt = Date()
+    public let createdAt: Date
     public internal(set) var state: State = .queued
     public internal(set) var segments: [Segment] = []
     public internal(set) var engineName = ""
@@ -19,7 +19,27 @@ public final class TranscriptionJob: Identifiable {
     public var title: String { fileURL.deletingPathExtension().lastPathComponent }
     public var fullText: String { segments.map(\.text).joined(separator: "\n") }
 
-    init(fileURL: URL) { self.fileURL = fileURL }
+    init(fileURL: URL) {
+        id = UUID()
+        createdAt = Date()
+        self.fileURL = fileURL
+    }
+
+    init(_ saved: SavedTranscript) {
+        id = saved.id
+        createdAt = saved.created
+        fileURL = saved.file
+        segments = saved.segments
+        engineName = saved.engine
+        elapsed = saved.elapsed
+        state = .finished
+    }
+
+    /// The finished transcript as it can be kept, or nil while there is none.
+    public var saved: SavedTranscript? {
+        guard state == .finished else { return nil }
+        return SavedTranscript(id: id, file: fileURL, created: createdAt, engine: engineName, elapsed: elapsed, segments: segments)
+    }
 }
 
 /// Runs transcription jobs one at a time, in the order they were added.
@@ -32,6 +52,7 @@ public final class JobQueue {
     public var settingsProvider: () -> TranscriptionSettings
     public var engineFactory: (TranscriptionSettings) -> TranscriptionEngine
     public var onJobFinished: ((TranscriptionJob) -> Void)?
+    public var onJobRemoved: ((TranscriptionJob) -> Void)?
 
     public var isRunning: Bool { current != nil }
     public var queuedCount: Int { jobs.filter { $0.state == .queued }.count }
@@ -42,6 +63,12 @@ public final class JobQueue {
     ) {
         self.settingsProvider = settingsProvider
         self.engineFactory = engineFactory
+    }
+
+    /// Shows transcripts from earlier runs of the app. Newest first.
+    public func restore(_ saved: [SavedTranscript]) {
+        let known = Set(jobs.map(\.id))
+        jobs += saved.filter { !known.contains($0.id) }.map(TranscriptionJob.init)
     }
 
     @discardableResult
@@ -59,10 +86,13 @@ public final class JobQueue {
     public func remove(_ job: TranscriptionJob) {
         guard job.state != .running else { return }
         jobs.removeAll { $0.id == job.id }
+        onJobRemoved?(job)
     }
 
     public func clearFinished() {
+        let finished = jobs.filter { $0.state != .queued && $0.state != .running }
         jobs.removeAll { $0.state != .queued && $0.state != .running }
+        finished.forEach { onJobRemoved?($0) }
     }
 
     private func pump() {

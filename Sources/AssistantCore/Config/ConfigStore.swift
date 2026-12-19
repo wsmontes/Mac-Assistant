@@ -34,6 +34,16 @@ public final class ConfigStore: @unchecked Sendable {
         ConfigKey(path: "initiative.routinesEnabled", kind: .bool, defaultValue: true, summary: "Run scheduled routines."),
         ConfigKey(path: "initiative.quietHours", kind: .string, defaultValue: "", summary: "Hours when routines wait and nothing is spoken, like 22:00-07:00. Empty means never."),
         ConfigKey(path: "initiative.dailyRunBudget", kind: .int, defaultValue: 24, summary: "Most routine runs per day. Each run is a model call, so this caps the cost of acting on its own."),
+        ConfigKey(path: "spend.dailyLimit", kind: .int, defaultValue: 0, summary: "US dollars a day. Once reached, routines and tasks handed over by other agents wait until tomorrow. What the user asks for still runs. 0 means no limit."),
+        ConfigKey(path: "links.autoSend", kind: .bool, defaultValue: false, summary: "Let macassistant://ask?...&send=1 links send the question at once. Off, the link only fills it in and the user presses Return, because any web page can open a link."),
+        ConfigKey(path: "history.enabled", kind: .bool, defaultValue: true, summary: "Keep conversations and transcripts on this Mac so they can be searched and continued after a restart."),
+        ConfigKey(path: "memory.learn", kind: .bool, defaultValue: true, summary: "Now and then, when nothing else is going on, learn lasting facts and topics from what the user wrote in conversations. One model call, at most four times a day."),
+        ConfigKey(path: "memory.recall", kind: .bool, defaultValue: true, summary: "Add pointers to related memories, conversations and materials to a message."),
+        ConfigKey(path: "home.suggestions", kind: .bool, defaultValue: true, summary: "Suggest what to do next on the home page, from memory, recent work and, if allowed, names of recent files. A few model calls a day."),
+        ConfigKey(path: "home.folders", kind: .string, defaultValue: "ask", summary: "Folders whose file names and dates may be used for suggestions, separated by commas (Documents, Desktop, Downloads). \"ask\" until the user decides, empty for none. Files are never opened."),
+        ConfigKey(path: "monitors.review", kind: .bool, defaultValue: true, summary: "In Unsupervised mode, have a second model check a background task before calling it done, and send it back once if something is missing."),
+        ConfigKey(path: "monitors.repair", kind: .bool, defaultValue: true, summary: "In Unsupervised mode, let the assistant repair tools it made when a monitor finds one broken. At most twice a day."),
+        ConfigKey(path: "updates.check", kind: .bool, defaultValue: true, summary: "Ask GitHub once a day whether a newer version of Mac Assistant was released."),
         ConfigKey(path: "sync.remote", kind: .string, defaultValue: "", summary: "Private GitHub repository (owner/name) that stores settings, memory, routines and extensions. Created if missing."),
         ConfigKey(path: "sync.auto", kind: .bool, defaultValue: false, summary: "Sync with GitHub every 15 minutes while the app runs."),
         ConfigKey(path: "notifications.narrate", kind: .bool, defaultValue: true, summary: "Let the model write the text of notifications. Off uses plain fixed wording."),
@@ -96,13 +106,13 @@ public final class ConfigStore: @unchecked Sendable {
 
     /// Settings the assistant may read but never change. They switch on the microphone, set what programs the app
     /// can run and how much it may spend on its own, so only the user decides them (in Settings or in the file).
-    public static let assistantProtected: Set<String> = ["agents", "voice", "initiative"]
+    public static let assistantProtected: Set<String> = ["agents", "voice", "initiative", "links", "spend", "memory.learn", "home", "monitors"]
 
     /// Sets a value. Pass `.null` to go back to the default.
     public func set(_ path: String, _ value: JSONValue, as writer: Writer = .user) throws {
         let parts = path.split(separator: ".").map(String.init)
         guard !parts.isEmpty, parts.allSatisfy({ !$0.isEmpty }) else { throw ConfigError.invalid("Empty key.") }
-        if writer == .assistant, Self.assistantProtected.contains(parts[0]) {
+        if writer == .assistant, Self.assistantProtected.contains(parts[0]) || Self.assistantProtected.contains(path) || (path == "memory" && value != .null) {
             throw ConfigError.invalid("\(path) can only be changed by the user. Ask them to change it in Mac Assistant's Settings.")
         }
         try validate(path, parts, value)

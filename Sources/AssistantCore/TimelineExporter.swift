@@ -7,12 +7,12 @@ public enum TimelineFormat: String, CaseIterable, Identifiable, Sendable {
     public var fileExtension: String { rawValue }
     public var displayName: String {
         switch self {
-        case .txt: "Plain Text"
+        case .txt: String(localized: "Plain Text")
         case .md: "Markdown"
-        case .html: "Web Page"
+        case .html: String(localized: "Web Page")
         case .json: "JSON"
         case .csv: "CSV"
-        case .srt: "Subtitles (SRT)"
+        case .srt: String(localized: "Subtitles (SRT)")
         }
     }
 

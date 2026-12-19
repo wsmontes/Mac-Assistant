@@ -13,6 +13,8 @@ struct SettingsView: View {
                 .tabItem { Label("Assistant", systemImage: "sparkle") }
             CompanionSettingsView()
                 .tabItem { Label("Voice", systemImage: "mic") }
+            TelegramSettingsView()
+                .tabItem { Label("Telegram", systemImage: "paperplane") }
             TranscriptionSettingsView()
                 .tabItem { Label("Transcription", systemImage: "waveform") }
         }
@@ -24,6 +26,12 @@ private struct GeneralSettings: View {
     @AppStorage(DefaultsKey.showInDock) private var showInDock = false
     @AppStorage(DefaultsKey.notify) private var notify = true
     @AppStorage(DefaultsKey.quickPanel) private var quickPanel = true
+    @AppStorage(DefaultsKey.quickShortcut) private var quickShortcut = QuickShortcut.optionSpace.rawValue
+    @State private var shortcutWorks = true
+    /// Only a choice made for this app counts, not the order of languages in System Settings.
+    @State private var language = (UserDefaults.standard.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "")?["AppleLanguages"] as? [String])?.first ?? ""
+    @State private var languageChanged = false
+    @State private var checkUpdates = AppModel.companion.config.bool("updates.check")
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var followTick = 0
     @Environment(\.openWindow) private var openWindow
@@ -41,10 +49,56 @@ private struct GeneralSettings: View {
                 Text("Mac Assistant always stays available in the menu bar.")
             }
             Section {
-                Toggle("Quick ask with ⌥Space", isOn: $quickPanel)
-                    .onChange(of: quickPanel) { _, on in QuickPanelController.shared.isEnabled = on }
+                Toggle("Quick ask from any app", isOn: $quickPanel)
+                    .onChange(of: quickPanel) { shortcutWorks = QuickPanelController.shared.applySettings() }
+                Picker("Shortcut", selection: $quickShortcut) {
+                    ForEach(QuickShortcut.allCases) { Text(verbatim: $0.label).tag($0.rawValue) }
+                }
+                .disabled(!quickPanel)
+                .onChange(of: quickShortcut) { shortcutWorks = QuickPanelController.shared.applySettings() }
+                if !shortcutWorks {
+                    Label("macOS refused this combination. Another app may be using it, so choose a different one.", systemImage: "exclamationmark.triangle")
+                        .font(.callout).foregroundStyle(.orange)
+                }
             } footer: {
-                Text("Opens a small panel from any app. Turn this off if another app uses the same shortcut.")
+                Text("Opens a small panel over whatever you are doing.")
+            }
+            Section {
+                Picker("Interface language", selection: $language) {
+                    Text("Same as macOS").tag("")
+                    Text(verbatim: "English").tag("en")
+                    Text(verbatim: "Português (Brasil)").tag("pt-BR")
+                }
+                .onChange(of: language) { _, code in
+                    // The system reads this key when an app starts.
+                    if code.isEmpty { UserDefaults.standard.removeObject(forKey: "AppleLanguages") } else { UserDefaults.standard.set([code], forKey: "AppleLanguages") }
+                    languageChanged = true
+                }
+                if languageChanged {
+                    HStack {
+                        Text("The new language appears after Mac Assistant reopens.").font(.callout).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Reopen") { Relauncher.restart() }.controlSize(.small)
+                    }
+                }
+            }
+            Section {
+                Toggle("Look for new versions", isOn: $checkUpdates)
+                    .onChange(of: checkUpdates) { _, on in
+                        Log.attempt(.updates, "Save the update setting") { try AppModel.companion.config.set("updates.check", .bool(on)) }
+                    }
+                LabeledContent("Version \(UpdateChecker.currentVersion)") {
+                    if let update = UpdateChecker.shared.available {
+                        Button("Download \(update.version)…") { NSWorkspace.shared.open(update.page) }
+                    } else if UpdateChecker.isSourceBuild {
+                        Text("Built from source").foregroundStyle(.secondary)
+                    } else {
+                        Button("Check Now") { Task { await UpdateChecker.shared.check() } }.disabled(UpdateChecker.shared.checking)
+                    }
+                }
+                if let problem = UpdateChecker.shared.problem { Text(problem).font(.callout).foregroundStyle(.orange) }
+            } footer: {
+                Text("Asks GitHub once a day. Nothing about you or this Mac is sent.")
             }
             Section {
                 Button("Set Up and Repair…") { openWindow(id: "setup"); NSApp.activate(ignoringOtherApps: true) }
@@ -91,9 +145,9 @@ private struct GeneralSettings: View {
     private var followHelp: String {
         _ = followTick
         switch AppModel.companion.config.string("follow.mode") {
-        case "quiet": return "Only approvals and finished work reach you. Nothing else interrupts."
-        case "watch": return "Also shows a small floating window of any app the assistant operates, in any Space. Needs Screen Recording."
-        default: return "Adds the menu bar status, and a notification with a Watch button when the assistant works in another app."
+        case "quiet": return String(localized: "Only approvals and finished work reach you. Nothing else interrupts.")
+        case "watch": return String(localized: "Also shows a small floating window of any app the assistant operates, in any Space. Needs Screen Recording.")
+        default: return String(localized: "Adds the menu bar status, and a notification with a Watch button when the assistant works in another app.")
         }
     }
 
@@ -150,7 +204,7 @@ private struct TranscriptionSettingsView: View {
 
     private var footer: String {
         engine == .apple
-            ? "Apple’s on-device engine has no automatic language detection. Auto-detect uses your system language."
-            : (engine == .api ? "The audio is uploaded to the address you configured." : "Whisper detects the language automatically.")
+            ? String(localized: "Apple’s on-device engine has no automatic language detection. Auto-detect uses your system language.")
+            : (engine == .api ? String(localized: "The audio is uploaded to the address you configured.") : String(localized: "Whisper detects the language automatically."))
     }
 }

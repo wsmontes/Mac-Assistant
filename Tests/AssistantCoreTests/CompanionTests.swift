@@ -44,18 +44,59 @@ final class CompanionTests: XCTestCase {
         XCTAssertNil(Schedule.every(minutes: 0).next(after: now))
     }
 
-    func testClaimDueFiresOncePerOccurrence() throws {
+    func testARoutineRunsOncePerOccurrence() throws {
         let store = RoutineStore(file: tempFile("r.json"))
         let start = date("2025-01-06T10:00:00Z")
         let every = try store.add(title: "Check", prompt: "p", schedule: .every(minutes: 10), now: start)
         let once = try store.add(title: "Call", prompt: "q", schedule: .once(at: start.addingTimeInterval(60)), now: start)
-        XCTAssertTrue(store.claimDue(now: start.addingTimeInterval(30)).isEmpty)
-        XCTAssertEqual(store.claimDue(now: start.addingTimeInterval(120)).map(\.id), [once.id])
-        XCTAssertTrue(store.claimDue(now: start.addingTimeInterval(130)).isEmpty, "one-time routine does not repeat")
+        func run(at now: Date) throws -> String? {
+            guard let next = store.nextDue(now: now) else { return nil }
+            XCTAssertTrue(try store.begin(id: next.id, now: now))
+            try store.finish(id: next.id, now: now)
+            return next.id
+        }
+        XCTAssertNil(try run(at: start.addingTimeInterval(30)))
+        XCTAssertEqual(try run(at: start.addingTimeInterval(120)), once.id)
+        XCTAssertNil(try run(at: start.addingTimeInterval(130)), "one-time routine does not repeat")
         // The Mac slept for hours: the interval routine runs once, not once per missed slot.
-        XCTAssertEqual(store.claimDue(now: start.addingTimeInterval(5 * 3600)).map(\.id), [every.id])
-        XCTAssertTrue(store.claimDue(now: start.addingTimeInterval(5 * 3600 + 60)).isEmpty)
+        XCTAssertEqual(try run(at: start.addingTimeInterval(5 * 3600)), every.id)
+        XCTAssertNil(try run(at: start.addingTimeInterval(5 * 3600 + 60)))
         XCTAssertThrowsError(try store.add(title: "x", prompt: "y", schedule: .once(at: start.addingTimeInterval(-5)), now: start))
+    }
+
+    func testARoutineCutShortIsTriedAgainAndGivenUpInTheEnd() throws {
+        let file = tempFile("r2.json")
+        let start = date("2025-01-06T10:00:00Z")
+        let reminder = try RoutineStore(file: file).add(title: "Call", prompt: "q", schedule: .once(at: start.addingTimeInterval(60)), now: start)
+        var now = start.addingTimeInterval(61)
+        for _ in 0..<Routine.maximumAttempts {
+            // A new store each time, as after a restart.
+            let store = RoutineStore(file: file)
+            XCTAssertEqual(store.nextDue(now: now)?.id, reminder.id)
+            XCTAssertTrue(try store.begin(id: reminder.id, now: now))
+            XCTAssertNil(store.nextDue(now: now.addingTimeInterval(10)), "waits before trying again")
+            now += 400
+        }
+        let store = RoutineStore(file: file)
+        XCTAssertEqual(store.nextDue(now: now)?.id, reminder.id)
+        XCTAssertFalse(try store.begin(id: reminder.id, now: now), "does not go on forever")
+        XCTAssertNil(store.nextDue(now: now.addingTimeInterval(9999)))
+    }
+
+    func testUsageSurvivesRestartsAndStartsOverEachDay() {
+        let file = tempFile("usage.json")
+        let day = date("2025-01-06T10:00:00Z")
+        UsageLog(file: file).addRun(now: day)
+        UsageLog(file: file).addSpend(0.25, now: day)
+        UsageLog(file: file).addSpend(0.5, now: day)
+        let log = UsageLog(file: file)
+        XCTAssertEqual(log.day(day).runs, 1)
+        XCTAssertEqual(log.day(day).spend, 0.75, accuracy: 0.0001)
+        XCTAssertEqual(log.day(day.addingTimeInterval(2 * 86_400)).runs, 0)
+        XCTAssertFalse(log.limitReached(0, now: day), "0 means no limit")
+        XCTAssertFalse(log.limitReached(1, now: day))
+        log.addSpend(0.3, now: day)
+        XCTAssertTrue(log.limitReached(1, now: day))
     }
 
     // MARK: Voice

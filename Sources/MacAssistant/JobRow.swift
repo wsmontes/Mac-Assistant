@@ -31,8 +31,8 @@ struct JobRow: View {
 
     private var subtitle: String {
         switch job.state {
-        case .queued: "Waiting"
-        case .running: "Transcribing with \(job.engineName)…"
+        case .queued: String(localized: "Waiting")
+        case .running: String(localized: "Transcribing with \(job.engineName)…")
         case .finished:
             [job.engineName, job.elapsed.map { String(format: "%.1f s", $0) }].compactMap { $0 }.joined(separator: " · ")
         case .failed(let message): message

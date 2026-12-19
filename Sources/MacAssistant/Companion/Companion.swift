@@ -12,23 +12,37 @@ final class Companion {
     private let bridge: AgentBridge
     private let panel: SessionPanelController
     private var orbTimer: Timer?
-    private let agent: AgentSession
-    private var pending: [Routine] = []
-    private var currentRoutine: Routine?
+    let routineRunner: RoutineRunner
     private var timer: Timer?
     private var lastSync = Date()
-    private var runsToday = 0
-    private var runsDay = Calendar.current.startOfDay(for: Date())
 
     init(agent: AgentSession) {
-        self.agent = agent
         voice = VoiceController(agent: agent, config: config)
         let settings = config
+        let usage = AppModel.usage
+        let routineSession = AgentSession(policy: AgentSettings.policy(), configProvider: AgentSettings.launchConfig)
+        routineSession.onPerceptionSignal = { PerceptionService.shared.handle($0) }
+        routineSession.onActivity = { AppModel.activity.append($0) }
+        routineSession.onSave = { AppModel.history.save($0) }
+        routineSession.onSpend = { usage.addSpend($0) }
+        let overLimit = { usage.limitReached(settings.int("spend.dailyLimit")) }
+        routineSession.overSpendLimit = overLimit
+        agent.overSpendLimit = overLimit
+        routineRunner = RoutineRunner(session: routineSession, store: routines, usage: usage, config: config)
         tasks = TaskCenter(
-            makeWorker: { AgentSession(policy: AgentSettings.policy(), configProvider: AgentSettings.launchConfig) },
+            makeWorker: {
+                let session = AgentSession(policy: AgentSettings.policy(), configProvider: AgentSettings.launchConfig)
+                session.onSpend = { usage.addSpend($0) }
+                session.overSpendLimit = overLimit
+                session.recall = { Mind.shared.recall($0, $1) }
+                return session
+            },
             progressSeconds: { settings.int("voice.progressSeconds") },
-            conductorModel: { settings.string("voice.conductorModel") }
+            conductorModel: { settings.string("voice.conductorModel") },
+            overSpendLimit: overLimit
         )
+        agent.recall = { Mind.shared.recall($0, $1) }
+        tasks.conductor.onSpend = { usage.addSpend($0) }
         voice.tasks = tasks
         panel = SessionPanelController(voice: voice, tasks: tasks)
         bridge = AgentBridge(tasks: tasks, voice: voice)
@@ -40,16 +54,23 @@ final class Companion {
             // Let the confirmation finish before the microphone closes.
             Task { @MainActor in try? await Task.sleep(nanoseconds: 4_000_000_000); self?.voice.syncWithConfig() }
         }
-        agent.onTurnFinished = { [weak self] answer in self?.turnFinished(answer) }
+        routineRunner.onResult = { [weak self] routine, answer, conversation in
+            Notifier.post(id: UUID(), heading: routine.title, body: String(answer.prefix(200)), open: "history:\(conversation.uuidString)")
+            if self?.voice.isListening == true { self?.voice.say(answer) }
+        }
+        routineRunner.onGivenUp = {
+            Notifier.post(id: UUID(), heading: $0.title, body: String(localized: "This routine failed \(Routine.maximumAttempts) times in a row, so I skipped it this time."), open: "routines")
+        }
         StageController.shared.onSay = { [weak agent] text in agent?.send(text) }
         StageController.shared.speak = { [weak voice] text in voice?.say(text) }
     }
 
     func start() {
         if let issue = tasks.taskStorageError {
-            Notifier.post(id: UUID(), heading: "Task history unavailable", body: issue)
+            Notifier.post(id: UUID(), heading: String(localized: "Task history unavailable"), body: issue)
         }
         tasks.activate()
+        Mind.shared.start()
         Task { await bridge.start() }
         // Cheap local checks every few seconds. The model is only called when a routine is due or the user speaks.
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
@@ -65,35 +86,36 @@ final class Companion {
     private func tick() {
         voice.syncWithConfig()
         tasks.tick()
+        Mind.shared.tick()
         voice.keepSessionOpen(whileWorking: tasks.hasActive)
         let remote = config.string("sync.remote")
         if config.bool("sync.auto"), !remote.isEmpty, Date().timeIntervalSince(lastSync) > 900 {
             lastSync = Date()
-            Task.detached { let sync = StateSync(); try? sync.setup(remote: remote); _ = try? sync.sync() }
+            Task.detached { let sync = StateSync(); Log.attempt(.sync, "Sync with GitHub") { try sync.setup(remote: remote); _ = try sync.sync() } }
         }
-        let now = Date()
-        if !Calendar.current.isDate(now, inSameDayAs: runsDay) { runsDay = Calendar.current.startOfDay(for: now); runsToday = 0 }
-        guard config.bool("initiative.routinesEnabled"),
-              !QuietHours.contains(now, spec: config.string("initiative.quietHours")) else { return }
-        pending += routines.claimDue(now: now)
-        guard !agent.isBusy, currentRoutine == nil, let next = pending.first else { return }
-        pending.removeFirst()
-        guard runsToday < config.int("initiative.dailyRunBudget") else { return }
-        runsToday += 1
-        currentRoutine = next
-        agent.isUnattended = true
-        agent.send("[routine] \(next.title): \(next.prompt)")
+        routineRunner.tick()
+        keepAwake(AgentSettings.policy().mode == .unsupervised && runningCount > 0)
     }
 
-    private func turnFinished(_ answer: String) {
-        agent.isUnattended = false
-        if let routine = currentRoutine {
-            currentRoutine = nil
-            let text = answer.trimmingCharacters(in: CharacterSet(charactersIn: ". \n")).lowercased()
-            if !answer.isEmpty, text != "quiet" {
-                Notifier.post(id: UUID(), heading: routine.title, body: String(answer.prefix(200)))
-                if voice.isListening { voice.say(answer) }
-            }
+    /// Everything at work right now: the chat, the tasks and a routine.
+    var runningCount: Int { (AppModel.agent.isBusy ? 1 : 0) + tasks.tasks.filter(\.isActive).count + (routineRunner.isRunning ? 1 : 0) }
+
+    func stopEverything() {
+        AppModel.agent.cancel()
+        tasks.stopAll()
+        routineRunner.stop()
+        voice.silence()
+    }
+
+    private var awake: NSObjectProtocol?
+
+    /// Long unsupervised work would stop when the Mac falls asleep by itself. The screen may still turn off, and closing the lid still sleeps.
+    private func keepAwake(_ on: Bool) {
+        if on, awake == nil {
+            awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Mac Assistant is working unsupervised")
+        } else if !on, let activity = awake {
+            ProcessInfo.processInfo.endActivity(activity)
+            awake = nil
         }
     }
 
@@ -106,7 +128,23 @@ final class Companion {
             return true
         case "present":
             guard let id = value("id"), let scene = StageStore().load(id) else { return true }
+            Mind.shared.refresh()
+            if let material = value("material"), MaterialWindows.shared.show(material, like: scene) { return true }
             StageController.shared.show(scene)
+            return true
+        case "material":
+            Mind.shared.refresh()
+            if let id = value("id") { MaterialWindows.shared.show(id) }
+            return true
+        case "export-material":
+            guard let id = value("id"), let token = value("reply") else { return true }
+            Task {
+                Mind.shared.refresh()
+                let answer: JSONValue
+                do { answer = ["path": .string(try await MaterialActions.export(id, format: value("format") ?? "", folder: value("folder") ?? "").path)] }
+                catch { answer = ["error": .string(error.localizedDescription)] }
+                AppReply.write(answer, token: token)
+            }
             return true
         case "hear":
             // Developer aid: put a sentence to the voice assistant as if it had been spoken. Only while voice debugging is on.

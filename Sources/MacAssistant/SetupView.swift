@@ -19,6 +19,7 @@ struct SetupView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     header
+                    group("How much I may do") { FreedomQuestion(keepsAnswer: true) }
                     group("Connect me") { connectionGroup }
                     group("So I can reach you") {
                         row("bell.badge", "Notifications", "Tell you when I need a decision or finish something while you are in another app.",
@@ -89,14 +90,14 @@ struct SetupView: View {
         }
     }
 
-    private func group<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+    private func group<Content: View>(_ title: LocalizedStringKey, @ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.headline)
             VStack(alignment: .leading, spacing: 0, content: content).surface(padding: 0)
         }
     }
 
-    private func row(_ symbol: String, _ title: String, _ why: String, _ state: Permissions.State, pane: String?,
+    private func row(_ symbol: String, _ title: LocalizedStringKey, _ why: LocalizedStringKey, _ state: Permissions.State, pane: String?,
                      action: @escaping () async -> Void) -> some View {
         HStack(alignment: .center, spacing: 12) {
             IconTile(symbol: symbol, size: 34, tint: state == .allowed ? .green : .accentColor)
@@ -179,7 +180,7 @@ struct SetupView: View {
     }
 
     private var summary: AttributedString {
-        let text = setup.repairSummary ?? "Something not working? I can look for the problem and fix it."
+        let text = setup.repairSummary ?? String(localized: "Something not working? I can look for the problem and fix it.")
         return (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
     }
 
@@ -191,9 +192,9 @@ struct SetupView: View {
 
     private var followHelp: String {
         switch follow {
-        case "quiet": "Only decisions and finished work reach you."
-        case "watch": "Also shows a live view of any app I operate."
-        default: "Adds the menu bar status and a Watch button when I work in another app."
+        case "quiet": String(localized: "Only decisions and finished work reach you.")
+        case "watch": String(localized: "Also shows a live view of any app I operate.")
+        default: String(localized: "Adds the menu bar status and a Watch button when I work in another app.")
         }
     }
 
@@ -207,7 +208,7 @@ struct SetupView: View {
             .disabled(working)
             .help("Asks for each permission in turn. You can still say no to any of them.")
             Spacer()
-            Text(permissions.recommendedDone ? "You’re set." : "Notifications are recommended.").font(.caption).foregroundStyle(.secondary)
+            Text(permissions.recommendedDone ? String(localized: "You’re set.") : String(localized: "Notifications are recommended.")).font(.caption).foregroundStyle(.secondary)
             Button("Done") { completed = true; dismiss() }
                 .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
         }

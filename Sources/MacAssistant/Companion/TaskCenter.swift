@@ -9,12 +9,17 @@ final class VoiceTask: Identifiable {
     nonisolated let number: Int
     let title: String
     let session: AgentSession
-    let startedAt = Date()
+    private(set) var startedAt = Date()
     private(set) var finishedAt: Date?
     private(set) var result = ""
     private(set) var isQueued = false
     private(set) var restoredState: String?
     private(set) var failureText: String?
+    /// What to say when it starts again, instead of its original instructions.
+    var nextInstruction: String?
+    /// Asked for out loud, so the news about it is spoken too.
+    var byVoice = false
+    var conversation: UUID?
     var deferStart = false
     var lastSpokenProgress = Date()
     var stoppedByUser = false
@@ -26,7 +31,11 @@ final class VoiceTask: Identifiable {
     var origin: String?
     var displayTitle: String { origin.map { "\($0.capitalized) · \(title)" } ?? title }
     nonisolated var id: Int { number }
-    var isRunning: Bool { session.isBusy }
+    var isRunning: Bool { session.isBusy || isChecking }
+    /// A second model is looking at the finished work.
+    var isChecking = false
+    /// It was sent back once already, so this time its answer stands.
+    var wasSentBack = false
 
     init(number: Int, title: String, session: AgentSession) {
         self.number = number
@@ -39,6 +48,8 @@ final class VoiceTask: Identifiable {
     func markStopped() { stoppedByUser = true; finishedAt = Date(); isQueued = false; restoredState = "stopped" }
     func markRestored(_ record: TaskRecord) {
         result = record.result
+        startedAt = record.startedAt ?? record.createdAt
+        conversation = record.conversation
         origin = record.origin
         failureText = record.error
         isQueued = record.state == .queued
@@ -52,6 +63,7 @@ final class VoiceTask: Identifiable {
         }
     }
     func markRunning() {
+        startedAt = Date()
         finishedAt = nil; stoppedByUser = false; isQueued = false; restoredState = nil; failureText = nil
         lastSpokenProgress = Date()
     }
@@ -62,30 +74,37 @@ final class VoiceTask: Identifiable {
         session.cancel()
     }
 
+    /// It stopped before its work was done, so it can go on.
+    var canContinue: Bool { ["interrupted", "failed", "stopped"].contains(state) }
+    var isActive: Bool { isRunning || isQueued }
+
     /// How far along, from the plan the task wrote for itself, or from its steps.
     var progress: (done: Int, total: Int)? { session.trail.current?.progress }
 
     /// What the task is doing now, in plain words, for its bubble.
     var line: String {
         switch state {
-        case "waiting_for_approval": return "Waiting for your approval"
+        case "waiting_for_approval": return String(localized: "Waiting for your approval")
         case "running":
-            guard let turn = session.trail.current else { return "Starting…" }
+            if isChecking { return String(localized: "Checking the result…") }
+            if let holding = session.holding { return holding }
+            guard let turn = session.trail.current else { return String(localized: "Starting…") }
             if let step = turn.steps.last(where: { $0.state == .running }) {
-                return step.title.hasPrefix("$") ? "Running a command" : TrailLabel.step(step)
+                return step.title.hasPrefix("$") ? String(localized: "Running a command") : TrailLabel.step(step)
             }
-            return turn.items.first(where: { $0.state == .running })?.title ?? "Thinking…"
-        case "finished": return result.isEmpty ? "Done" : TrailText.firstSentence(Speaker.plain(result), limit: 160)
-        case "failed": return failureText ?? session.trail.current?.failure ?? "Something went wrong"
-        case "interrupted": return "Stopped when Mac Assistant closed"
-        case "queued": return "Waiting for a free slot"
-        case "stopped": return "Stopped"
+            return turn.items.first(where: { $0.state == .running })?.title ?? String(localized: "Thinking…")
+        case "finished": return result.isEmpty ? String(localized: "Done") : TrailText.firstSentence(Speaker.plain(result), limit: 160)
+        case "failed": return failureText ?? session.trail.current?.failure ?? String(localized: "Something went wrong")
+        case "interrupted": return String(localized: "Stopped when Mac Assistant closed")
+        case "queued": return String(localized: "Waiting for a free slot")
+        case "stopped": return String(localized: "Stopped")
         default: return ""
         }
     }
 
     var elapsedLabel: String {
-        let seconds = Int((finishedAt ?? Date()).timeIntervalSince(startedAt))
+        let seconds = max(0, Int((finishedAt ?? Date()).timeIntervalSince(startedAt)))
+        if seconds >= 3600 { return String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60) }
         return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 
@@ -105,6 +124,10 @@ final class VoiceTask: Identifiable {
 @MainActor @Observable
 final class TaskCenter {
     static let maxRunning = 4
+    /// How many tasks stay in the list. Their conversations stay in the history.
+    private static let kept = 12
+    /// A task that keeps being cut off is not started again by itself more often than this in a day.
+    private static let maxResumes = 3
 
     private(set) var tasks: [VoiceTask] = []
     /// The most recently started or redirected task. A bare "stop" means this one.
@@ -114,12 +137,15 @@ final class TaskCenter {
 
     private let makeWorker: () -> AgentSession
     private let progressSeconds: () -> Int
+    private let overSpendLimit: () -> Bool
     private let store: TaskStore?
     private let storageError: String?
     private let memory: MemoryStore
     private var server: ConductorServer
     private var serverReady: Task<Void, Never>
     private var events: [String] = []
+    /// What was running when the app last closed.
+    private var cutOff: [TaskRecord] = []
     private var spoken = ""
 
     /// Speaks a line. Set by the voice controller, which holds it until the user has finished talking.
@@ -131,9 +157,10 @@ final class TaskCenter {
     private final class Link: @unchecked Sendable { weak var center: TaskCenter? }
 
     init(makeWorker: @escaping () -> AgentSession, progressSeconds: @escaping () -> Int, conductorModel: @escaping () -> String,
-         store: TaskStore? = nil, memory: MemoryStore = MemoryStore()) {
+         overSpendLimit: @escaping () -> Bool = { false }, store: TaskStore? = nil, memory: MemoryStore = MemoryStore()) {
         self.makeWorker = makeWorker
         self.progressSeconds = progressSeconds
+        self.overSpendLimit = overSpendLimit
         let resolvedStore: TaskStore?
         let storageIssue: String?
         if let store {
@@ -151,17 +178,17 @@ final class TaskCenter {
         self.store = resolvedStore
         self.storageError = storageIssue
         self.memory = memory
-        _ = resolvedStore?.recoverInterrupted()
+        cutOff = resolvedStore?.recoverInterrupted() ?? []
         let link = Link()
         let server = ConductorServer(tools: Self.toolDefinitions) { name, arguments in
-            await MainActor.run { link.center?.execute(name, arguments) ?? ["error": "The assistant is not available."] }
+            await MainActor.run { link.center?.execute(name, arguments, byVoice: true) ?? ["error": "The assistant is not available."] }
         }
         self.server = server
         serverReady = Task { try? await server.start() }
         conductor = AgentSession(policy: ApprovalPolicy(mode: .free)) {
             var config = AgentSettings.launchConfig()
             config.helperURL = nil
-            config.memoryDigest = memory.digest(maxCharacters: 1200)
+            config.memoryDigest = Mind.shared.knowledge?.briefing(maxCharacters: 1200) ?? memory.digest(maxCharacters: 1200)
             let model = conductorModel()
             config.preferredModel = model.isEmpty ? nil : model
             config.conductor = ConductorSetup(systemPrompt: Self.conductorPrompt, mcpServer: server.mcpServer)
@@ -189,13 +216,26 @@ final class TaskCenter {
     /// Restores persisted history (without re-running external work) and lets queued tasks start within the concurrency limit.
     func activate() {
         for task in tasks where task.isQueued { task.deferStart = false }
+        if AgentSettings.policy().mode == .unsupervised {
+            let day = Date().addingTimeInterval(-86_400)
+            for record in cutOff {
+                guard let task = task(record.number), (store?.count(of: "resumed", for: record.number, since: day) ?? 0) < Self.maxResumes else { continue }
+                // Work from long ago may no longer be wanted. The Continue button is there for it.
+                let last = record.conversation.flatMap { AppModel.history.store?.conversation($0)?.updated } ?? record.startedAt ?? record.createdAt
+                if last > day { resume(task) }
+            }
+        }
+        cutOff = []
         pumpQueue()
     }
 
     private func restoreHistory() {
         guard let store else { return }
-        for record in store.all(limit: 30).sorted(by: { $0.number < $1.number }) {
+        for record in store.all(limit: Self.kept).sorted(by: { $0.number < $1.number }) {
             let task = VoiceTask(number: record.number, title: record.title, session: makeWorker())
+            // What was asked and answered, so "and also…" works after a restart.
+            if let saved = record.conversation.flatMap({ AppModel.history.store?.conversation($0) }) { task.session.restore(saved) }
+            else if record.state != .queued { task.session.restore(Self.conversation(of: record)) }
             task.markRestored(record)
             if record.state == .queued { task.deferStart = true }
             wire(task)
@@ -204,7 +244,92 @@ final class TaskCenter {
         if let highest = tasks.map(\.number).max() { focus = highest }
     }
 
+    private static func conversation(of record: TaskRecord) -> SavedConversation {
+        let outcome: TrailTurn.Outcome = switch record.state {
+        case .finished: .finished
+        case .failed: .failed
+        default: .cancelled
+        }
+        var trail = TrailBuilder()
+        trail.beginTurn(goal: record.instructions, at: record.startedAt ?? record.createdAt)
+        if !record.result.isEmpty { trail.apply(["sessionUpdate": "agent_message_chunk", "content": ["text": .string(record.result)]], at: record.finishedAt ?? record.createdAt) }
+        trail.endTurn(outcome, failure: record.error, at: record.finishedAt ?? record.createdAt)
+        var lines = [SavedConversation.Line(kind: "user", text: record.instructions)]
+        if !record.result.isEmpty { lines.append(.init(kind: "assistant", text: record.result)) }
+        return SavedConversation(id: UUID(), kind: .chat, title: record.title, created: record.createdAt, updated: record.finishedAt ?? record.createdAt,
+                                 lines: lines, turns: trail.turns)
+    }
+
+    /// Work another agent handed over waits while the day's spending limit is reached. What the user asked for does not.
+    private func canStart(_ task: VoiceTask) -> Bool {
+        running.count < Self.maxRunning && !(task.origin != nil && overSpendLimit())
+    }
+
     // MARK: From the user
+
+    /// Starts a task the user wrote. Returns what went wrong, or nil.
+    /// `details` is what the assistant needs and the user already knows, such as which material it is about. It is not shown.
+    func start(_ instructions: String, details: String? = nil) -> String? {
+        let whole = instructions + (details.map { Self.detailsMark + $0 } ?? "")
+        return execute("task_start", ["instructions": .string(whole), "title": .string(Self.shortTitle(instructions))])["error"]?.string
+    }
+    private static let detailsMark = "\n\n[details] "
+
+    /// The user wrote to a task: it goes on from there, or changes course.
+    func tell(_ task: VoiceTask, _ text: String) { _ = deliver(text, to: task, tag: "") }
+
+    /// Goes on with a task that was cut off, failed or was stopped, with everything it had learned.
+    func resume(_ task: VoiceTask) {
+        guard !task.isActive, let record = store?.record(task.number) else { return }
+        Log.attempt(.tasks, "Record a continued task") { try store?.appendEvent(task.number, kind: "resumed") }
+        task.nextInstruction = LongRun.resuming(record.instructions)
+        task.dismissed = false
+        if canStart(task) { startTask(task); return }
+        task.markQueued()
+        Log.attempt(.tasks, "Queue a continued task") { try store?.updateState(task.number, state: .queued, event: "queued") }
+    }
+
+    /// Takes a task off the list. Its conversation stays in the history.
+    func remove(_ task: VoiceTask) {
+        guard !task.isActive else { return }
+        task.session.release()
+        tasks.removeAll { $0.number == task.number }
+        if focus == task.number { focus = tasks.last?.number }
+        Log.attempt(.tasks, "Remove a task") { try store?.delete(task.number) }
+    }
+
+    func removeFinished() { tasks.filter { !$0.isActive && !$0.canContinue }.forEach(remove) }
+
+    func stopAll() {
+        tasks.filter { $0.isActive || !$0.session.pendingApprovals.isEmpty }.forEach(cancel)
+        stopSpeaking()
+        conductor.cancel()
+    }
+
+    private func deliver(_ instruction: String, to task: VoiceTask, tag: String) -> JSONValue {
+        focus = task.number
+        let number = JSONValue.number(Double(task.number))
+        if task.isQueued {
+            Log.attempt(.tasks, "Record new instructions") { try store?.updateInstructions(task.number, instructions: instruction) }
+            task.nextInstruction = nil
+            return ["number": number, "status": "queued", "note": "The queued task's instructions were updated."]
+        }
+        // The job it was given stays on record, so it can still be finished after an interruption.
+        Log.attempt(.tasks, "Record new instructions") { try store?.appendEvent(task.number, kind: "steered", detail: String(instruction.prefix(500))) }
+        // A finished task that goes on takes a slot like any other.
+        if !task.isRunning, !canStart(task) {
+            task.nextInstruction = instruction
+            task.markQueued()
+            Log.attempt(.tasks, "Queue a continued task") { try store?.updateState(task.number, state: .queued, event: "queued") }
+            return ["number": number, "status": "queued", "note": "It continues when a running task ends."]
+        }
+        task.markRunning()
+        task.wasSentBack = false
+        task.dismissed = false
+        Log.attempt(.tasks, "Record a redirected task") { try store?.updateState(task.number, state: .running, startedAt: Date()) }
+        task.session.send(tag + instruction, steer: true)
+        return ["number": number, "status": "redirected"]
+    }
 
     /// One spoken sentence addressed to the assistant. Stopping is handled here without a model, so it is instant and certain.
     func handle(_ text: String) {
@@ -238,7 +363,7 @@ final class TaskCenter {
 
     // MARK: Tools the conductor calls
 
-    func execute(_ tool: String, _ arguments: JSONValue) -> JSONValue {
+    func execute(_ tool: String, _ arguments: JSONValue, byVoice: Bool = false) -> JSONValue {
         func number() -> VoiceTask? { arguments["number"]?.int.flatMap(task) }
         func numberOrRecord() -> Int? { arguments["number"]?.int }
         switch tool {
@@ -258,32 +383,31 @@ final class TaskCenter {
             }
             let task = VoiceTask(number: record.number, title: title, session: makeWorker())
             task.origin = origin
+            task.byVoice = byVoice
             wire(task)
             tasks.append(task)
             focus = task.number
-            if running.count < Self.maxRunning {
+            if canStart(task) {
                 startTask(task)
                 return ["number": .number(Double(task.number)), "status": "started"]
             }
             task.markQueued()
-            try? store.appendEvent(task.number, kind: "queued", detail: "Waiting for a free slot.")
+            let limited = origin != nil && overSpendLimit()
+            let reason = limited ? "The user's spending limit for today is reached. It starts tomorrow, or when they raise spend.dailyLimit."
+                : "Queued; it starts automatically within the concurrency limit."
+            Log.attempt(.tasks, "Record a queued task") { try store.appendEvent(task.number, kind: "queued", detail: reason) }
             let position = tasks.filter(\.isQueued).sorted { $0.number < $1.number }.firstIndex(where: { $0.number == task.number }).map { $0 + 1 } ?? 1
             return ["number": .number(Double(task.number)), "status": "queued", "position": .number(Double(position)),
-                    "note": "Queued; it starts automatically within the concurrency limit."]
+                    "note": .string(reason)]
         case "task_steer":
             guard let task = number() else { return ["error": "No such task."] }
             guard let instruction = arguments["instruction"]?.string, !instruction.isEmpty else { return ["error": "instruction is required"] }
-            focus = task.number
-            try? store?.updateInstructions(task.number, instructions: instruction)
-            if task.isQueued {
-                return ["number": .number(Double(task.number)), "status": "queued", "note": "The queued task's instructions were updated."]
-            }
-            task.markRunning()
-            try? store?.updateState(task.number, state: .running, startedAt: Date())
-            task.session.send("[task] " + instruction, steer: true)
-            return ["number": .number(Double(task.number)), "status": "redirected"]
+            return deliver(instruction, to: task, tag: "[task] ")
         case "task_stop":
             guard let task = number() else { return ["error": "No such task."] }
+            guard task.isQueued || task.isRunning || !task.session.pendingApprovals.isEmpty else {
+                return ["number": .number(Double(task.number)), "status": .string(task.state), "note": "It was not running."]
+            }
             cancel(task)
             return ["number": .number(Double(task.number)), "status": "stopped"]
         case "session_end":
@@ -377,14 +501,21 @@ final class TaskCenter {
     private func startTask(_ task: VoiceTask) {
         guard let store, let record = store.record(task.number) else { return }
         let now = Date()
-        try? store.updateState(task.number, state: .running, startedAt: now, finishedAt: nil, event: "started")
+        Log.attempt(.tasks, "Record a started task") { try store.updateState(task.number, state: .running, startedAt: now, finishedAt: nil, event: "started") }
         task.markRunning()
+        task.wasSentBack = false
         focus = task.number
-        task.session.send("[task] " + record.instructions)
+        let instruction = task.nextInstruction ?? record.instructions
+        let continued = instruction == LongRun.resuming(record.instructions)
+        task.nextInstruction = nil
+        // "[task]" asks for an answer short enough to be read aloud.
+        let visible = instruction.range(of: Self.detailsMark).map { String(instruction[..<$0.lowerBound]) }
+        task.session.send((task.byVoice || task.origin != nil ? "[task] " : "") + instruction,
+                          shownAs: continued ? String(localized: "Continue: \(task.title)") : visible)
     }
 
     private func pumpQueue() {
-        while running.count < Self.maxRunning, let next = tasks.filter({ $0.isQueued && !$0.deferStart }).sorted(by: { $0.number < $1.number }).first {
+        while let next = tasks.filter({ $0.isQueued && !$0.deferStart && canStart($0) }).sorted(by: { $0.number < $1.number }).first {
             startTask(next)
         }
     }
@@ -392,12 +523,14 @@ final class TaskCenter {
     private func cancel(_ target: VoiceTask) {
         if target.isQueued {
             target.markStopped()
-            try? store?.updateState(target.number, state: .stopped, error: "Stopped before starting.", finishedAt: Date(), event: "stopped")
+            Log.attempt(.tasks, "Record a task’s state") { try store?.updateState(target.number, state: .stopped, error: "Stopped before starting.", finishedAt: Date(), event: "stopped") }
             pumpQueue()
             return
         }
+        // Already over: its result stays as it is.
+        guard target.isRunning || !target.session.pendingApprovals.isEmpty else { return }
         target.stoppedByUser = true
-        try? store?.updateState(target.number, state: .stopped, event: "stop_requested")
+        Log.attempt(.tasks, "Record a task’s state") { try store?.updateState(target.number, state: .stopped, event: "stop_requested") }
         target.session.cancel()
     }
 
@@ -420,7 +553,7 @@ final class TaskCenter {
         }
         session.onNeedsAttention = { [weak self, weak task] entry in
             guard let self, let task else { return }
-            try? self.store?.updateState(task.number, state: .waitingForApproval, event: "waiting_approval")
+            Log.attempt(.tasks, "Record a task’s state") { try self.store?.updateState(task.number, state: .waitingForApproval, event: "waiting_approval") }
             Notifier.approvalNeeded(entry)
             let risk = entry.call.map { ApprovalPolicy.risk(of: $0).rawValue } ?? "unknown"
             let from = task.origin.map { " (asked by \($0))" } ?? ""
@@ -429,24 +562,67 @@ final class TaskCenter {
         session.onPermissionResolved = { [weak self, weak task] entry in
             Notifier.remove([entry.id.uuidString])
             guard let self, let task, !task.stoppedByUser, task.isRunning else { return }
-            try? self.store?.updateState(task.number, state: .running, event: "approval_resolved")
+            Log.attempt(.tasks, "Record a task’s state") { try self.store?.updateState(task.number, state: .running, event: "approval_resolved") }
         }
         session.onActivity = { event in AppModel.activity.append(event) }
+        session.isBackground = true
+        session.onSave = { [weak self, weak task] conversation in
+            AppModel.history.save(conversation)
+            guard let self, let task, task.conversation != conversation.id else { return }
+            task.conversation = conversation.id
+            Log.attempt(.tasks, "Link a task to its conversation") { try self.store?.setConversation(task.number, conversation.id) }
+        }
         session.onTurnFinished = { [weak self, weak task] answer in
             guard let self, let task else { return }
             let outcome = session.trail.current?.outcome
-            let failure = session.trail.current?.failure
-            let state: TaskStatus = task.stoppedByUser ? .stopped : (outcome == .failed ? .failed : (outcome == .cancelled ? .stopped : .finished))
-            task.markFinished(result: answer)
-            try? self.store?.updateState(task.number, state: state, result: answer, error: state == .failed ? failure : nil, finishedAt: Date(), event: state.rawValue)
-            pumpQueue()
-            // Work another agent asked for reports back to that agent, not out loud to the user.
-            guard !task.stoppedByUser, task.origin == nil else { return }
-            switch outcome {
-            case .failed: notify("Task \(task.number) '\(task.title)' failed: \(failure ?? "unknown error").")
-            case .cancelled: break
-            default: notify("Task \(task.number) '\(task.title)' finished. Result: \(String(answer.prefix(900)))")
+            if outcome == .finished, !task.stoppedByUser, !task.wasSentBack, session.policy.mode == .unsupervised, let turn = session.trail.current, turn.steps.count >= 3,
+               ConfigStore().bool("monitors.review"), let model = Mind.shared.model {
+                task.isChecking = true
+                Task { @MainActor in
+                    // What was asked first, and what the user added since.
+                    let request = [self.store?.record(task.number)?.instructions, turn.goal].compactMap { $0 }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: "\n\n")
+                    let wrong = WorkReview.contradictions(answer: answer, turn: turn)
+                    let verdict = await WorkReview.ask(model, request: request, turn: turn, answer: answer, contradictions: wrong)
+                    task.isChecking = false
+                    // The user wrote to it meanwhile: that message has its own ending.
+                    guard !session.isBusy else { return }
+                    if let verdict, !verdict.complete, !task.stoppedByUser {
+                        task.wasSentBack = true
+                        Log.attempt(.tasks, "Record a check") { try self.store?.appendEvent(task.number, kind: "sent_back", detail: verdict.missing) }
+                        session.send("[system] An independent check of your work says something is missing: \(verdict.missing)\nLook for yourself. If it is right, finish it. If it is wrong, say why in one sentence. Then give the complete final answer again.",
+                                     shownAs: String(localized: "Check of the result: \(verdict.missing)"))
+                        return
+                    }
+                    self.close(task, answer: answer)
+                }
+                return
             }
+            close(task, answer: answer)
+        }
+    }
+
+    /// The task is over: keeps its result, lets the next one start and tells the user.
+    private func close(_ task: VoiceTask, answer: String) {
+        let session = task.session
+        let outcome = session.trail.current?.outcome
+        let failure = session.trail.current?.failure
+        let state: TaskStatus = task.stoppedByUser ? .stopped : (outcome == .failed ? .failed : (outcome == .cancelled ? .stopped : .finished))
+        task.markFinished(result: answer)
+        Log.attempt(.tasks, "Record a task’s state") { try self.store?.updateState(task.number, state: state, result: answer, error: state == .failed ? failure : nil, finishedAt: Date(), event: state.rawValue) }
+        pumpQueue()
+        // Work another agent asked for reports back to that agent, not out loud to the user.
+        guard !task.stoppedByUser, task.origin == nil else { return }
+        guard task.byVoice else {
+            if outcome != .cancelled {
+                Notifier.post(id: UUID(), heading: outcome == .failed ? String(localized: "Task failed: \(task.title)") : String(localized: "Task done: \(task.title)"),
+                              body: task.line, open: "task:\(task.number)")
+            }
+            return
+        }
+        switch outcome {
+        case .failed: notify("Task \(task.number) '\(task.title)' failed: \(failure ?? "unknown error").")
+        case .cancelled: break
+        default: notify("Task \(task.number) '\(task.title)' finished. Result: \(String(answer.prefix(900)))")
         }
     }
 
@@ -504,23 +680,25 @@ final class TaskCenter {
                 task.lastSpokenProgress = Date()
                 let language = language(of: task.title)
                 var doing = task.line
-                guard !doing.isEmpty, doing != "Thinking…", doing != "Starting…" else { continue }
+                guard !doing.isEmpty, doing != String(localized: "Thinking…"), doing != String(localized: "Starting…") else { continue }
                 // Long lines do not read well aloud.
                 if doing.count > 90 { doing = language == "pt" ? "executando um comando" : "running a command" }
                 announce(Words.say(.progress(task.number, doing), in: language))
             }
         }
         deliverEvents()
+        pumpQueue()
         reap()
     }
 
-    /// Finished tasks keep their conversation for a while, so "and also…" works, then free the agent process.
+    /// Finished tasks free their agent process after a while. The conversation stays, so "and also…" still works.
     private func reap() {
         for task in tasks where !task.isRunning && !task.isQueued {
-            if let finished = task.finishedAt, Date().timeIntervalSince(finished) > 600 { task.session.newChat() }
+            if let finished = task.finishedAt, Date().timeIntervalSince(finished) > 600 { task.session.release() }
         }
-        if tasks.count > 8 {
-            let drop = tasks.filter { !$0.isRunning && !$0.isQueued }.prefix(tasks.count - 8)
+        if tasks.count > Self.kept {
+            let drop = tasks.filter { !$0.isRunning && !$0.isQueued }.prefix(tasks.count - Self.kept)
+            drop.forEach { $0.session.release() }
             tasks.removeAll { task in drop.contains { $0.number == task.number } }
         }
     }

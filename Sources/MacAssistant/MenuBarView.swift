@@ -12,11 +12,15 @@ struct MenuBarView: View {
     @Environment(Navigation.self) private var navigation
     @Environment(\.openWindow) private var openWindow
     @State private var isTargeted = false
+    @AppStorage(DefaultsKey.agentMode) private var mode = ""
     @State private var speakReplies = AppModel.companion.config.bool("voice.speakReplies")
     @FocusState private var focused: Bool
 
     private var apps: [ExtensionInfo] { extensions.extensions.filter(\.isValid) }
-    private var approvals: [AgentEntry] { agent.entries.filter { $0.kind == .permission && $0.resolution == .pending } }
+    private let companion = AppModel.companion
+    /// From the chat and from the tasks, so nothing waits out of sight.
+    private var approvals: [AgentEntry] { agent.pendingApprovals + companion.tasks.tasks.flatMap(\.session.pendingApprovals) }
+    private var activeTasks: [VoiceTask] { companion.tasks.tasks.filter(\.isActive) }
     private var lastTurn: ArraySlice<AgentEntry> {
         guard let index = agent.entries.lastIndex(where: { $0.kind == .user }) else { return [] }
         return agent.entries[index...]
@@ -35,19 +39,35 @@ struct MenuBarView: View {
                     TextField("Ask anything…", text: $composer.text)
                         .textFieldStyle(.plain).focused($focused).onSubmit { composer.send(to: agent) }
                     if agent.isBusy {
-                        Button { agent.cancel() } label: { Image(systemName: "stop.circle.fill") }.buttonStyle(.borderless).help("Stop")
-                    } else {
+                        Button { agent.cancel() } label: { Image(systemName: "stop.circle.fill") }.buttonStyle(.borderless).help("Stop").accessibilityLabel("Stop")
+                    }
+                    Button { composer.sendToBackground() } label: { Image(systemName: "square.stack.3d.up") }
+                        .buttonStyle(.borderless).disabled(!composer.canSend).keyboardShortcut(.return, modifiers: .command)
+                        .help("Do this in the background (⌘↩)").accessibilityLabel("Do this in the background")
+                    if !agent.isBusy || composer.canSend {
                         Button { composer.send(to: agent) } label: { Image(systemName: "arrow.up.circle.fill") }
-                            .buttonStyle(.borderless).disabled(!composer.canSend).help("Send")
+                            .buttonStyle(.borderless).disabled(!composer.canSend).help(agent.isBusy ? String(localized: "Change what it is doing") : String(localized: "Send")).accessibilityLabel("Send")
                             .foregroundStyle(composer.canSend ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
                     }
                 }
                 .font(.title3)
                 .padding(.horizontal, 12).padding(.vertical, 9)
                 .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                HStack {
+                    if !mode.isEmpty { PolicyPill() }
+                    Spacer()
+                    if companion.runningCount > 0 {
+                        Button { companion.stopEverything() } label: { Label("Stop Everything", systemImage: "stop.fill") }
+                            .controlSize(.small).help("Stops the chat, every task and the routine that is running")
+                    }
+                }
             }
             .padding(.horizontal, 16).padding(.bottom, 12)
 
+            if mode.isEmpty {
+                Divider()
+                FreedomQuestion()
+            }
             if !approvals.isEmpty || answer != nil || (agent.isBusy && stepCount > 0) {
                 Divider()
                 live
@@ -56,11 +76,12 @@ struct MenuBarView: View {
                 Divider()
                 appsRow
             }
-            if !AppModel.companion.tasks.running.isEmpty {
+            if !activeTasks.isEmpty {
                 Divider()
                 VStack(alignment: .leading, spacing: 6) {
-                    ForEach(AppModel.companion.tasks.running) { task in
-                        Button { show(.task(task.number)) } label: { TaskRow(task: task).contentShape(Rectangle()) }.buttonStyle(.plain)
+                    ForEach(activeTasks) { task in
+                        TaskRow(task: task).contentShape(Rectangle()).onTapGesture { show(.task(task.number)) }
+                            .accessibilityAction(named: Text("Open")) { show(.task(task.number)) }
                     }
                 }
                 .padding(.horizontal, 16).padding(.vertical, 8)
@@ -97,7 +118,7 @@ struct MenuBarView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text("Mac Assistant").font(.headline)
                 HStack(spacing: 5) {
-                    if agent.isBusy || hasBackgroundWork { ProgressView().controlSize(.mini) }
+                    if companion.runningCount > 0 || hasBackgroundWork { ProgressView().controlSize(.mini) }
                     Text(status).font(.caption).foregroundStyle(approvals.isEmpty ? Color.secondary : Color.orange).lineLimit(1)
                 }
             }
@@ -114,19 +135,21 @@ struct MenuBarView: View {
                     .background(.quaternary.opacity(0.5), in: Circle())
             }
             .buttonStyle(.plain)
-            .help(speakReplies ? "Spoken replies are on. Click to mute." : "Spoken replies are off. Click to turn on.")
-            .accessibilityLabel(speakReplies ? "Turn off spoken replies" : "Turn on spoken replies")
+            .help(speakReplies ? String(localized: "Spoken replies are on. Click to mute.") : String(localized: "Spoken replies are off. Click to turn on."))
+            .accessibilityLabel(speakReplies ? String(localized: "Turn off spoken replies") : String(localized: "Turn on spoken replies"))
         }
         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
         .onAppear { speakReplies = AppModel.companion.config.bool("voice.speakReplies") }
     }
 
     private var status: String {
-        if !approvals.isEmpty { return "Waiting for your approval" }
-        if agent.isBusy { return stepCount > 0 ? "Working · \(stepCount) step\(stepCount == 1 ? "" : "s")" : "Thinking…" }
-        if AppModel.companion.voice.isListening { return "Listening for “Hey Mac”" }
-        if let chat = library.current { return "Importing “\(chat.title)”…" }
-        if let job = queue.current { return "Transcribing “\(job.title)”…" }
+        if !approvals.isEmpty { return String(localized: "Waiting for your approval") }
+        if agent.isBusy { return stepCount > 0 ? String(localized: "Working") + " · " + (stepCount == 1 ? String(localized: "1 step") : String(localized: "\(stepCount) steps")) : String(localized: "Thinking…") }
+        if !activeTasks.isEmpty { return activeTasks.count == 1 ? String(localized: "Working on 1 task") : String(localized: "Working on \(activeTasks.count) tasks") }
+        if companion.routineRunner.isRunning { return String(localized: "Running a routine") }
+        if AppModel.companion.voice.isListening { return String(localized: "Listening for “Hey Mac”") }
+        if let chat = library.current { return String(localized: "Importing “\(chat.title)”…") }
+        if let job = queue.current { return String(localized: "Transcribing “\(job.title)”…") }
         return greeting()
     }
 
@@ -138,19 +161,19 @@ struct MenuBarView: View {
                     Text(friendlyStep(entry.text)).font(.callout.monospaced()).lineLimit(4)
                     HStack {
                         ForEach(entry.options.filter { $0.kind == "allow_once" || $0.kind == "reject_once" }) { option in
-                            Button(option.kind == "allow_once" ? "Allow" : "Deny") { agent.answer(entry, option: option) }
+                            Button(option.kind == "allow_once" ? String(localized: "Allow") : String(localized: "Deny")) { AppModel.respond(toPermission: entry.id, allow: option.kind == "allow_once") }
                                 .buttonStyle(.bordered).tint(option.kind == "reject_once" ? .red : nil).controlSize(.small)
-                                .accessibilityLabel(option.kind == "allow_once" ? "Allow" : "Deny")
+                                .accessibilityLabel(option.kind == "allow_once" ? String(localized: "Allow") : String(localized: "Deny"))
                                 .accessibilityHint(friendlyStep(entry.text))
                         }
                     }
+                    StopAskingButton(entry: entry)
                 }
                 .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                 .background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             if let answer {
-                Text((try? AttributedString(markdown: answer, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(answer))
-                    .font(.callout).lineLimit(7).textSelection(.enabled)
+                RichTextView(text: answer, font: .callout)
                 Button("Continue in Mac Assistant") { show(.assistant) }.buttonStyle(.borderless).font(.caption).foregroundStyle(.tint)
             }
         }
@@ -198,16 +221,32 @@ struct MenuBarView: View {
                 try? AppModel.companion.config.set("voice.enabled", .bool(on))
                 AppModel.companion.voice.syncWithConfig()
             } label: { Image(systemName: AppModel.companion.voice.isListening ? "mic.fill" : "mic.slash") }
-                .help(AppModel.companion.voice.isListening ? "Stop listening for the wake phrase" : "Listen for the wake phrase")
+                .help(AppModel.companion.voice.isListening ? String(localized: "Stop listening for the wake phrase") : String(localized: "Listen for the wake phrase"))
                 .accessibilityLabel("Toggle listening")
             SettingsLink { Image(systemName: "gearshape") }
                 .help("Settings").accessibilityLabel("Settings")
                 .simultaneousGesture(TapGesture().onEnded { NSApp.activate(ignoringOtherApps: true) })
-            Button { NSApp.terminate(nil) } label: { Image(systemName: "power") }
+            Button { quit() } label: { Image(systemName: "power") }
                 .help("Quit Mac Assistant").accessibilityLabel("Quit")
         }
         .buttonStyle(.borderless)
         .padding(.horizontal, 16).padding(.vertical, 10)
+    }
+
+    private func quit() {
+        let count = companion.runningCount
+        if count > 0 {
+            let alert = NSAlert()
+            alert.messageText = String(localized: "Quit while I’m still working?")
+            alert.informativeText = mode == ApprovalMode.unsupervised.rawValue
+                ? String(localized: "The work stops now. Tasks go on by themselves the next time Mac Assistant opens, within a day.")
+                : String(localized: "The work stops now. You can continue tasks later from the list.")
+            alert.addButton(withTitle: String(localized: "Quit"))
+            alert.addButton(withTitle: String(localized: "Cancel"))
+            NSApp.activate(ignoringOtherApps: true)
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        NSApp.terminate(nil)
     }
 
     private func show(_ item: SidebarItem) {

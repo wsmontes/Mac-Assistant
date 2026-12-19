@@ -55,8 +55,8 @@ final class ExtensionBridge: NSObject, WKScriptMessageHandlerWithReply {
             panel.canChooseFiles = false
             panel.canChooseDirectories = true
             panel.canCreateDirectories = true
-            panel.prompt = "Choose"
-            panel.message = "\(manifest.name) asks for a folder"
+            panel.prompt = String(localized: "Choose")
+            panel.message = String(localized: "\(manifest.name) asks for a folder")
             guard panel.runModal() == .OK, let url = panel.url else { return .null }
             pickedFolders.append(url.resolvingSymlinksInPath().standardizedFileURL)
             return .string(url.path)

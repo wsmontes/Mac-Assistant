@@ -30,8 +30,7 @@ enum AgentQuestion {
                 options.append(PermissionOption(id: session, name: "Allow for this chat", kind: "allow_always"))
             }
             options.append(PermissionOption(id: "Deny", name: "Deny", kind: "reject_once"))
-            self = .approval(ToolCallInfo(id: UUID().uuidString, title: details.isEmpty ? tool : "\(tool): \(details)",
-                                          kind: "execute", rawInput: ["code": .string(details)]), options)
+            self = .approval(Self.call(tool: tool, details: details), options)
             return
         }
         // Declining a single value means "no answer", and OMP carries on. Declining a whole form ends the assistant's turn
@@ -42,6 +41,59 @@ enum AgentQuestion {
         }
         let free = properties.filter { $0.value["type"]?.string == "string" && $0.value["oneOf"] == nil && $0.value["enum"] == nil }
         self = .other(reply: ["action": "accept", "content": .object(free.mapValues { _ in .string(Self.askInText) })])
+    }
+
+    /// Says what the tool does in the terms the rules understand. The text of a document being written is not a command, so only
+    /// a program is ever judged as one.
+    static func call(tool: String, details: String) -> ToolCallInfo {
+        let id = UUID().uuidString
+        func values(_ label: String) -> [String] {
+            let head = details.components(separatedBy: "\nContent:\n")[0]
+            return head.split(separator: "\n").filter { $0.hasPrefix(label) }.map { $0.dropFirst(label.count).trimmingCharacters(in: .whitespaces) }
+        }
+        switch tool {
+        case "eval":
+            return ToolCallInfo(id: id, title: "\(tool): \(details)", kind: "execute", rawInput: ["code": .string(details)])
+        case "write", "edit", "apply_patch", "ast_edit":
+            let moves = values("Move:").flatMap { $0.components(separatedBy: " → ") }
+            let paths = values("Path:") + values("File:") + moves
+            let names = paths.map { ($0 as NSString).lastPathComponent }.joined(separator: ", ")
+            return ToolCallInfo(id: id, title: (tool == "write" ? "Write " : "Edit ") + (names.isEmpty ? "a file" : names), kind: "edit",
+                                rawInput: ["paths": .array(paths.map { .string($0) }), "details": .string(details)], locations: paths)
+        case "read", "search", "grep", "find", "glob", "ast_grep", "ls":
+            // Asked only about folders that hold keys (see `OutboundAction.secretFolders`).
+            let paths = values("Path:") + values("File:") + values("Paths:")
+            return ToolCallInfo(id: id, title: "\(tool): \(details)", kind: "read", rawInput: ["details": .string(details)],
+                                locations: paths.isEmpty ? [details] : paths)
+        case _ where tool.hasPrefix("mcp__"):
+            var input: [String: JSONValue] = [:]
+            if let start = details.range(of: "Arguments:\n"),
+               let parsed = try? JSONDecoder().decode(JSONValue.self, from: Data(details[start.upperBound...].utf8)) { input = parsed.object ?? [:] }
+            let shown = input.isEmpty ? "" : " " + input.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value.string ?? $0.value.serialized())" }.joined(separator: ", ")
+            input["command"] = .string(tool)
+            return ToolCallInfo(id: id, title: tool + shown, kind: "execute", rawInput: .object(input))
+        default:
+            return ToolCallInfo(id: id, title: details.isEmpty ? tool : "\(tool): \(details)", kind: "other",
+                                rawInput: ["tool": .string(tool), "details": .string(details)])
+        }
+    }
+
+    /// Puts back the part of a long program that the question left out, so the rules judge all of it.
+    static func completing(_ call: ToolCallInfo, from programs: some Collection<String>) -> ToolCallInfo {
+        guard let details = call.rawInput?["code"]?.string, let mark = details.range(of: #"\[…\d+ch elided…\]$"#, options: .regularExpression),
+              let start = details.range(of: "Code:\n") else { return call }
+        let beginning = details[start.upperBound..<mark.lowerBound]
+        let candidates = Set(programs.filter { $0.hasPrefix(beginning) })
+        guard !candidates.isEmpty else { return call }
+        var whole = call
+        // Two programs may share their beginning. Judging them together can only make the answer stricter.
+        whole.rawInput = ["code": .string(candidates.joined(separator: "\n"))]
+        return whole
+    }
+
+    /// What the assistant asks in its own words through `confirm_with_user`.
+    static func confirmationText(_ call: ToolCallInfo) -> String? {
+        CriticalAction.isConfirmation(call) ? call.rawInput?["action"]?.string : nil
     }
 
     static func reply(_ option: PermissionOption?) -> JSONValue {

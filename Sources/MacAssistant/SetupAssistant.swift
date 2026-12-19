@@ -28,12 +28,12 @@ final class SetupAssistant {
     func connect(deepSeekKey key: String) async {
         connection = .checking
         switch await DeepSeekAccount.check(key: key) {
-        case .refused: connection = .failed("DeepSeek did not accept this key. Copy it again from platform.deepseek.com."); return
-        case .noCredit: connection = .failed("The key is right, but the DeepSeek account has no credit. Add some at platform.deepseek.com and try again."); return
-        case .unreachable(let why): connection = .failed("Could not reach DeepSeek. \(why)"); return
+        case .refused: connection = .failed(String(localized: "DeepSeek did not accept this key. Copy it again from platform.deepseek.com.")); return
+        case .noCredit: connection = .failed(String(localized: "The key is right, but the DeepSeek account has no credit. Add some at platform.deepseek.com and try again.")); return
+        case .unreachable(let why): connection = .failed(String(localized: "Could not reach DeepSeek. \(why)")); return
         case .ready: break
         }
-        guard KeychainStore.save(key, for: .deepseek) else { connection = .failed("macOS did not let me save the key in the Keychain."); return }
+        guard KeychainStore.save(key, for: .deepseek) else { connection = .failed(String(localized: "macOS did not let me save the key in the Keychain.")); return }
         if (UserDefaults.standard.string(forKey: DefaultsKey.agentModel) ?? "").isEmpty {
             UserDefaults.standard.set(DeepSeekAccount.defaultModel, forKey: DefaultsKey.agentModel)
         }
@@ -45,14 +45,14 @@ final class SetupAssistant {
 
     /// One real question to the model, through the same engine the assistant uses.
     func testEngine() async {
-        guard let omp = AgentSettings.ompURL else { connection = .failed("The assistant’s engine is missing. Install Mac Assistant again."); return }
+        guard let omp = AgentSettings.ompURL else { connection = .failed(String(localized: "The assistant’s engine is missing. Install Mac Assistant again.")); return }
         guard AgentSettings.hasAccount else { connection = .unknown; return }
         connection = .checking
         let model = UserDefaults.standard.string(forKey: DefaultsKey.agentModel)
         let oneShot = OMPOneShot(executable: omp, model: (model?.isEmpty ?? true) ? nil : model, environment: AgentSettings.keyEnvironment)
         // The first run unpacks the engine, which takes longer than any later one.
         let answer = try? await oneShot.complete("Reply with the single word: ready", timeout: 90)
-        connection = answer?.isEmpty == false ? .ready : .failed("The model did not answer. Check the internet connection and try again.")
+        connection = answer?.isEmpty == false ? .ready : .failed(String(localized: "The model did not answer. Check the internet connection and try again."))
     }
 
     func refreshTools() async { developerTools = await Task.detached { DeveloperTools.isInstalled }.value }

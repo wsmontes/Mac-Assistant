@@ -1,6 +1,6 @@
 # Trilha: uma conversa que mostra o raciocínio
 
-Proposta de design para o chat do Mac Assistant. Nada aqui está implementado.
+Proposta de design para o chat do Mac Assistant. A trilha de plano, passos e subagentes já está no app (`TrailView.swift`, `TrailBuilder.swift`). O resto deste texto é a proposta original.
 
 ## O problema
 
